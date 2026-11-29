@@ -9789,6 +9789,30 @@ const equipmentLogStatusStyles = {
     'ĐÃ NHẬN': { className: 'is-received', background: '#1762ad', color: '#fff' },
     'CHẬM TIẾN ĐỘ': { className: 'is-delayed', background: '#e2e3e5', color: '#555b61' }
 };
+const equipmentLogMobilePrimaryFields = [
+    'senderUnit',
+    'senderName',
+    'recipientUnit',
+    'recipientName'
+];
+const equipmentLogFieldLabels = {
+    date: 'Ngày',
+    senderUnit: 'Đơn vị gửi',
+    senderName: 'Người gửi',
+    senderEquipment: 'Thiết bị gửi',
+    senderCondition: 'Tình trạng gửi',
+    senderImage: 'Hình ảnh gửi',
+    senderStatus: 'Trạng thái gửi',
+    recipientUnit: 'Đơn vị nhận',
+    recipientName: 'Người nhận',
+    recipientEquipment: 'Thiết bị nhận',
+    recipientCondition: 'Tình trạng nhận',
+    recipientImage: 'Hình ảnh nhận',
+    recipientStatus: 'Trạng thái nhận',
+    note: 'Lưu ý',
+    returnTransfer: 'Chuyển trả',
+    returnDate: 'Ngày trả'
+};
 const equipmentLogPageSize = 50;
 let equipmentLogPage = 1;
 let equipmentLogRecords = [];
@@ -9799,6 +9823,107 @@ function syncEquipmentLogStatusSelect(select) {
     const style = equipmentLogStatusStyles[select.value];
     select.style.backgroundColor = style?.background || '#fff';
     select.style.color = style?.color || '#1e293b';
+}
+
+function createEquipmentLogActionButtons(record) {
+    const actions = document.createElement('div');
+    actions.className = 'equipment-log-row-actions';
+    const buttonDetails = [
+        ['edit', '✎', 'Chỉnh Sửa nhật ký thiết bị', 'Chỉnh Sửa'],
+        ['duplicate', '⧉', 'Nhân Bản nhật ký thiết bị', 'Nhân Bản'],
+        ['delete', '🗑', 'Xóa nhật ký thiết bị', 'Xóa']
+    ];
+    buttonDetails.forEach(([action, icon, label, title]) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.equipmentLogAction = action;
+        button.dataset.equipmentLogId = record.id;
+        button.textContent = icon;
+        button.setAttribute('aria-label', label);
+        button.title = title;
+        actions.appendChild(button);
+    });
+    return actions;
+}
+
+function appendEquipmentLogCardField(container, field, record) {
+    const item = document.createElement('div');
+    item.className = 'equipment-log-card-detail';
+    const label = document.createElement('dt');
+    label.textContent = equipmentLogFieldLabels[field];
+    const value = document.createElement('dd');
+    const fieldValue = String(record[field] || '');
+    value.textContent = field === 'date' || field === 'returnDate'
+        ? (fieldValue ? formatDisplayDate(fieldValue) : '—')
+        : (fieldValue || '—');
+    item.append(label, value);
+    container.appendChild(item);
+}
+
+function appendEquipmentLogCard(container, record) {
+    const card = document.createElement('article');
+    card.className = 'equipment-log-card';
+
+    const heading = document.createElement('div');
+    heading.className = 'equipment-log-card-heading';
+    const date = document.createElement('span');
+    date.className = 'equipment-log-card-date';
+    date.textContent = record.date ? formatDisplayDate(record.date) : '—';
+    heading.appendChild(date);
+
+    const statuses = document.createElement('div');
+    statuses.className = 'equipment-log-card-statuses';
+    ['senderStatus', 'recipientStatus'].forEach(field => {
+        const status = document.createElement('span');
+        status.className = 'equipment-log-status';
+        const statusStyle = equipmentLogStatusStyles[record[field]];
+        if (statusStyle) status.classList.add(statusStyle.className);
+        status.textContent = `${field === 'senderStatus' ? 'Gửi' : 'Nhận'}: ${record[field] || '—'}`;
+        statuses.appendChild(status);
+    });
+    heading.appendChild(statuses);
+
+    const title = document.createElement('h3');
+    title.className = 'equipment-log-card-title';
+    title.textContent = `${record.senderEquipment || 'Thiết bị gửi'} → ${record.recipientEquipment || 'Thiết bị nhận'}`;
+
+    const primaryFields = document.createElement('div');
+    equipmentLogMobilePrimaryFields.forEach(field => {
+        const item = document.createElement('div');
+        item.className = 'equipment-log-card-field';
+        const label = document.createElement('span');
+        label.className = 'equipment-log-card-field-label';
+        label.textContent = equipmentLogFieldLabels[field];
+        const value = document.createElement('span');
+        value.className = 'equipment-log-card-field-value';
+        value.textContent = record[field] || '—';
+        item.append(label, value);
+        primaryFields.appendChild(item);
+    });
+
+    const details = document.createElement('details');
+    details.className = 'equipment-log-card-details';
+    const summary = document.createElement('summary');
+    summary.textContent = 'Xem thêm thông tin';
+    const detailList = document.createElement('dl');
+    detailList.className = 'equipment-log-card-detail-list';
+    equipmentLogFields.forEach(field => {
+        if (
+            field === 'date' ||
+            field === 'senderEquipment' ||
+            field === 'recipientEquipment' ||
+            field === 'senderStatus' ||
+            field === 'recipientStatus' ||
+            equipmentLogMobilePrimaryFields.includes(field)
+        ) return;
+        appendEquipmentLogCardField(detailList, field, record);
+    });
+    details.append(summary, detailList);
+
+    const actions = createEquipmentLogActionButtons(record);
+    actions.classList.add('equipment-log-card-actions');
+    card.append(heading, title, primaryFields, details, actions);
+    container.appendChild(card);
 }
 
 const equipmentLogForm = document.getElementById('equipmentLogForm');
@@ -9939,6 +10064,7 @@ function appendEquipmentLogCell(row, field, record) {
 
 function renderEquipmentLogPage() {
     const rows = document.getElementById('equipmentLogRows');
+    const cards = document.getElementById('equipmentLogCards');
     const count = document.getElementById('equipmentLogCount');
     const pageInfo = document.getElementById('equipmentLogPageInfo');
     const previousButton = document.getElementById('equipmentLogPrevPageBtn');
@@ -9952,6 +10078,7 @@ function renderEquipmentLogPage() {
     if (previousButton) previousButton.disabled = equipmentLogPage <= 1;
     if (nextButton) nextButton.disabled = equipmentLogPage >= pageCount;
     rows.replaceChildren();
+    cards?.replaceChildren();
 
     if (!equipmentLogRecords.length) {
         const emptyRow = document.createElement('tr');
@@ -9961,6 +10088,12 @@ function renderEquipmentLogPage() {
         emptyCell.textContent = 'Chưa có nhật ký thiết bị.';
         emptyRow.appendChild(emptyCell);
         rows.appendChild(emptyRow);
+        if (cards) {
+            const emptyMessage = document.createElement('p');
+            emptyMessage.className = 'equipment-log-card-empty';
+            emptyMessage.textContent = 'Chưa có nhật ký thiết bị.';
+            cards.appendChild(emptyMessage);
+        }
         return;
     }
 
@@ -9969,33 +10102,10 @@ function renderEquipmentLogPage() {
         const row = document.createElement('tr');
         equipmentLogFields.forEach(field => appendEquipmentLogCell(row, field, record));
         const actionsCell = document.createElement('td');
-        const actions = document.createElement('div');
-        actions.className = 'equipment-log-row-actions';
-        const editButton = document.createElement('button');
-        editButton.type = 'button';
-        editButton.dataset.equipmentLogAction = 'edit';
-        editButton.dataset.equipmentLogId = record.id;
-        editButton.textContent = '✎';
-        editButton.setAttribute('aria-label', 'Chỉnh Sửa nhật ký thiết bị');
-        editButton.title = 'Chỉnh Sửa';
-        const duplicateButton = document.createElement('button');
-        duplicateButton.type = 'button';
-        duplicateButton.dataset.equipmentLogAction = 'duplicate';
-        duplicateButton.dataset.equipmentLogId = record.id;
-        duplicateButton.textContent = '⧉';
-        duplicateButton.setAttribute('aria-label', 'Nhân Bản nhật ký thiết bị');
-        duplicateButton.title = 'Nhân Bản';
-        const deleteButton = document.createElement('button');
-        deleteButton.type = 'button';
-        deleteButton.dataset.equipmentLogAction = 'delete';
-        deleteButton.dataset.equipmentLogId = record.id;
-        deleteButton.textContent = '🗑';
-        deleteButton.setAttribute('aria-label', 'Xóa nhật ký thiết bị');
-        deleteButton.title = 'Xóa';
-        actions.append(editButton, duplicateButton, deleteButton);
-        actionsCell.appendChild(actions);
+        actionsCell.appendChild(createEquipmentLogActionButtons(record));
         row.appendChild(actionsCell);
         rows.appendChild(row);
+        if (cards) appendEquipmentLogCard(cards, record);
     });
 }
 
@@ -10006,6 +10116,7 @@ async function loadEquipmentLog() {
     const previousButton = document.getElementById('equipmentLogPrevPageBtn');
     const nextButton = document.getElementById('equipmentLogNextPageBtn');
     rows.replaceChildren();
+    document.getElementById('equipmentLogCards')?.replaceChildren();
     count.textContent = 'Đang tải nhật ký...';
     if (previousButton) previousButton.disabled = true;
     if (nextButton) nextButton.disabled = true;
@@ -10036,6 +10147,13 @@ async function loadEquipmentLog() {
         errorCell.textContent = 'Tải nhật ký thất bại. Vui lòng đóng và mở lại mục này.';
         errorRow.appendChild(errorCell);
         rows.appendChild(errorRow);
+        const cards = document.getElementById('equipmentLogCards');
+        if (cards) {
+            const errorMessage = document.createElement('p');
+            errorMessage.className = 'equipment-log-card-empty';
+            errorMessage.textContent = 'Tải nhật ký thất bại. Vui lòng đóng và mở lại mục này.';
+            cards.appendChild(errorMessage);
+        }
         await showCustomAlert(`Không thể tải nhật ký thiết bị: ${error?.message || String(error)}`);
     }
 }
@@ -10054,7 +10172,7 @@ document.getElementById('equipmentLogNextPageBtn')?.addEventListener('click', ()
 
 document.getElementById('equipmentLogAddBtn')?.addEventListener('click', () => openEquipmentLogEditor());
 document.getElementById('equipmentLogCancelBtn')?.addEventListener('click', returnToEquipmentLog);
-document.getElementById('equipmentLogRows')?.addEventListener('click', async event => {
+document.getElementById('equipmentLogTableWrap')?.addEventListener('click', async event => {
     const button = event.target.closest('button[data-equipment-log-action]');
     if (!button || !isAdmin()) return;
     const recordId = button.dataset.equipmentLogId;

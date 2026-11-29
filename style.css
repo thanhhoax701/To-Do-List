@@ -7080,6 +7080,10 @@ body {
     border-radius: 8px;
 }
 
+.equipment-log-cards {
+    display: none;
+}
+
 .equipment-log-pagination {
     display: flex;
     flex: 0 0 auto;
@@ -7317,6 +7321,136 @@ html.equipment-log-open body {
     .equipment-log-toolbar {
         align-items: flex-start;
         flex-direction: column;
+    }
+}
+
+@media (max-width: 620px) {
+    .equipment-log-table {
+        display: none;
+    }
+
+    .equipment-log-table-wrap {
+        overflow-x: hidden;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+    }
+
+    .equipment-log-cards {
+        display: grid;
+        gap: 12px;
+        padding: 2px;
+    }
+
+    .equipment-log-card {
+        min-width: 0;
+        padding: 14px;
+        border: 1px solid #e5eaf0;
+        border-radius: 13px;
+        background: #fff;
+        box-shadow: 0 4px 14px rgba(25, 42, 62, .06);
+    }
+
+    .equipment-log-card-heading,
+    .equipment-log-card-statuses {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 7px;
+    }
+
+    .equipment-log-card-heading {
+        justify-content: space-between;
+    }
+
+    .equipment-log-card-date {
+        color: #64748b;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .equipment-log-card-statuses {
+        margin-top: 9px;
+    }
+
+    .equipment-log-card-title {
+        margin: 10px 0 12px;
+        color: #172b43;
+        font-size: 15px;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
+    }
+
+    .equipment-log-card-field,
+    .equipment-log-card-detail {
+        display: grid;
+        grid-template-columns: minmax(88px, 32%) minmax(0, 1fr);
+        gap: 8px;
+        min-width: 0;
+        margin-top: 9px;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
+    }
+
+    .equipment-log-card-field-label,
+    .equipment-log-card-detail dt {
+        color: #64748b;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .equipment-log-card-field-value,
+    .equipment-log-card-detail dd {
+        min-width: 0;
+        margin: 0;
+        color: #263442;
+        font-size: 13px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+
+    .equipment-log-card-details {
+        margin-top: 11px;
+        border-top: 1px solid #edf0f4;
+    }
+
+    .equipment-log-card-details summary {
+        padding: 10px 0 2px;
+        color: #475569;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .equipment-log-card-detail-list {
+        display: grid;
+        gap: 2px;
+        margin: 0;
+        padding: 0 0 8px;
+    }
+
+    .equipment-log-card-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        padding-top: 12px;
+        border-top: 1px solid #edf0f4;
+    }
+
+    .equipment-log-card-actions button {
+        width: 36px;
+        height: 36px;
+        border: 1px solid #dfe5ec;
+        border-radius: 9px;
+        background: #fff;
+        font-size: 16px;
+    }
+
+    .equipment-log-card-empty {
+        margin: 0;
+        padding: 24px 12px;
+        color: #64748b;
+        text-align: center;
     }
 }
 

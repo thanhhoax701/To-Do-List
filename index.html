@@ -349,7 +349,7 @@
                         <p id="equipmentLogCount" role="status" aria-live="polite">Đang tải nhật ký...</p>
                         <button type="button" id="equipmentLogAddBtn" class="btn-add">＋ Thêm nhật ký</button>
                     </div>
-                    <div class="equipment-log-table-wrap">
+                    <div id="equipmentLogTableWrap" class="equipment-log-table-wrap">
                         <table class="equipment-log-table">
                             <colgroup>
                                 <col style="width:5%">
@@ -399,6 +399,7 @@
                                 <tr><td colspan="17" class="equipment-log-empty">Đang tải nhật ký thiết bị...</td></tr>
                             </tbody>
                         </table>
+                        <div id="equipmentLogCards" class="equipment-log-cards" aria-label="Nhật ký thiết bị"></div>
                     </div>
                     <div class="equipment-log-pagination" aria-label="Phân trang nhật ký thiết bị">
                         <button type="button" id="equipmentLogPrevPageBtn" disabled>‹ Trước</button>
