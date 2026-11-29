@@ -143,27 +143,22 @@
                 <div class="side-menu-content">
                     <button type="button" class="menu-category-btn" data-menu-modal="calendarManagementModal">
                         <span class="menu-category-icon">📅</span>
-                        <span class="menu-category-text">1. Quản lý ngày NB / NL / TL</span>
-                        <span class="menu-category-arrow">›</span>
-                    </button>
-                    <button type="button" class="menu-category-btn" data-menu-modal="workScheduleModal">
-                        <span class="menu-category-icon">📅</span>
-                        <span class="menu-category-text">2. LỊCH CÔNG TÁC</span>
+                        <span class="menu-category-text">1. QUẢN LÝ LỊCH</span>
                         <span class="menu-category-arrow">›</span>
                     </button>
                     <button type="button" class="menu-category-btn" data-menu-modal="importExportModal">
                         <span class="menu-category-icon">📁</span>
-                        <span class="menu-category-text">3. Import / Export</span>
-                        <span class="menu-category-arrow">›</span>
-                    </button>
-                    <button type="button" class="menu-category-btn" data-menu-modal="taskActionsModal">
-                        <span class="menu-category-icon">⚙️</span>
-                        <span class="menu-category-text">4. THAO TÁC CÔNG VIỆC</span>
+                        <span class="menu-category-text">2. THAO TÁC CÔNG VIỆC</span>
                         <span class="menu-category-arrow">›</span>
                     </button>
                     <button type="button" class="menu-category-btn" data-menu-modal="employeesModal">
                         <span class="menu-category-icon">👥</span>
-                        <span class="menu-category-text">5. NHÂN VIÊN</span>
+                        <span class="menu-category-text">3. NHÂN VIÊN</span>
+                        <span class="menu-category-arrow">›</span>
+                    </button>
+                    <button type="button" class="menu-category-btn" data-menu-modal="equipmentLogModal">
+                        <span class="menu-category-icon">🖥️</span>
+                        <span class="menu-category-text">4. NHẬT KÝ THIẾT BỊ</span>
                         <span class="menu-category-arrow">›</span>
                     </button>
                 </div>
@@ -171,7 +166,7 @@
             <div id="calendarManagementModal" class="modal menu-detail-modal" role="dialog" aria-modal="true" aria-labelledby="calendarManagementTitle" aria-hidden="true">
                 <div class="modal-content menu-detail-content">
                     <button type="button" class="menu-detail-close" aria-label="Đóng">&times;</button>
-                    <h2 id="calendarManagementTitle">Quản lý ngày NB / NL / TL</h2>
+                    <h2 id="calendarManagementTitle">QUẢN LÝ LỊCH</h2>
                     <div class="menu-detail-sections">
                         <button type="button" class="menu-category-btn" data-menu-modal="manageNbModal">
                             <span class="menu-category-icon">🟠</span>
@@ -186,6 +181,21 @@
                         <button type="button" class="menu-category-btn" data-menu-modal="manageTlModal">
                             <span class="menu-category-icon">🟣</span>
                             <span class="menu-category-text">Trực lễ (TL)</span>
+                            <span class="menu-category-arrow">›</span>
+                        </button>
+                        <button type="button" class="menu-category-btn work-schedule-section" data-menu-modal="scheduleManagementModal" data-schedule-type="storeVisit">
+                            <span class="menu-category-icon">🏬</span>
+                            <span class="menu-category-text">Lịch đi cửa hàng</span>
+                            <span class="menu-category-arrow">›</span>
+                        </button>
+                        <button type="button" class="menu-category-btn work-schedule-section" data-menu-modal="scheduleManagementModal" data-schedule-type="maintenance">
+                            <span class="menu-category-icon">🛠️</span>
+                            <span class="menu-category-text">Lịch bảo trì</span>
+                            <span class="menu-category-arrow">›</span>
+                        </button>
+                        <button type="button" class="menu-category-btn work-schedule-section" data-menu-modal="nbItScheduleModal">
+                            <span class="menu-category-icon">🗓️</span>
+                            <span class="menu-category-text">Lịch NB - IT</span>
                             <span class="menu-category-arrow">›</span>
                         </button>
                     </div>
@@ -242,33 +252,10 @@
                     </section>
                 </div>
             </div>
-            <div id="workScheduleModal" class="modal menu-detail-modal" role="dialog" aria-modal="true" aria-labelledby="workScheduleTitle" aria-hidden="true">
-                <div class="modal-content menu-detail-content">
-                    <button type="button" class="menu-detail-close" aria-label="Đóng">&times;</button>
-                    <h2 id="workScheduleTitle">Lịch công tác</h2>
-                    <div class="menu-detail-sections">
-                        <button type="button" class="menu-category-btn" data-menu-modal="scheduleManagementModal" data-schedule-type="storeVisit">
-                            <span class="menu-category-icon">🏬</span>
-                            <span class="menu-category-text">Lịch đi cửa hàng</span>
-                            <span class="menu-category-arrow">›</span>
-                        </button>
-                        <button type="button" class="menu-category-btn" data-menu-modal="scheduleManagementModal" data-schedule-type="maintenance">
-                            <span class="menu-category-icon">🛠️</span>
-                            <span class="menu-category-text">Lịch bảo trì</span>
-                            <span class="menu-category-arrow">›</span>
-                        </button>
-                        <button type="button" class="menu-category-btn" data-menu-modal="nbItScheduleModal">
-                            <span class="menu-category-icon">🗓️</span>
-                            <span class="menu-category-text">LỊCH NB - IT</span>
-                            <span class="menu-category-arrow">›</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
             <div id="scheduleManagementModal" class="modal menu-detail-modal" role="dialog" aria-modal="true" aria-labelledby="scheduleManagementTitle" aria-hidden="true">
                 <div class="modal-content menu-detail-content schedule-management-content">
                     <button type="button" class="menu-detail-close" aria-label="Đóng">&times;</button>
-                    <button type="button" class="menu-detail-back" data-menu-parent="workScheduleModal">‹ Quay lại</button>
+                    <button type="button" class="menu-detail-back" data-menu-parent="calendarManagementModal">‹ Quay lại</button>
                     <header class="schedule-page-header">
                         <div>
                             <h2 id="scheduleManagementTitle">Lịch đi cửa hàng</h2>
@@ -354,10 +341,128 @@
                     </section>
                 </div>
             </div>
+            <div id="equipmentLogModal" class="modal menu-detail-modal equipment-log-modal" role="dialog" aria-modal="true" aria-labelledby="equipmentLogTitle" aria-hidden="true">
+                <div class="modal-content equipment-log-content">
+                    <button type="button" class="menu-detail-close" aria-label="Đóng">&times;</button>
+                    <h2 id="equipmentLogTitle">NHẬT KÝ THIẾT BỊ</h2>
+                    <div class="equipment-log-toolbar">
+                        <p id="equipmentLogCount" role="status" aria-live="polite">Đang tải nhật ký...</p>
+                        <button type="button" id="equipmentLogAddBtn" class="btn-add">＋ Thêm nhật ký</button>
+                    </div>
+                    <div class="equipment-log-table-wrap">
+                        <table class="equipment-log-table">
+                            <colgroup>
+                                <col style="width:5%">
+                                <col style="width:4%">
+                                <col style="width:7%">
+                                <col style="width:7%">
+                                <col style="width:7%">
+                                <col style="width:6%">
+                                <col style="width:5%">
+                                <col style="width:4%">
+                                <col style="width:7%">
+                                <col style="width:7%">
+                                <col style="width:7%">
+                                <col style="width:6%">
+                                <col style="width:5%">
+                                <col style="width:6%">
+                                <col style="width:6%">
+                                <col style="width:6%">
+                                <col style="width:5%">
+                            </colgroup>
+                            <thead>
+                                <tr class="equipment-log-groups">
+                                    <th rowspan="2">NGÀY</th>
+                                    <th colspan="6">THÔNG TIN GỬI</th>
+                                    <th colspan="6">THÔNG TIN NHẬN</th>
+                                    <th rowspan="2">LƯU Ý</th>
+                                    <th rowspan="2">CHUYỂN TRẢ</th>
+                                    <th rowspan="2">NGÀY TRẢ</th>
+                                    <th rowspan="2" aria-label="Thao tác"></th>
+                                </tr>
+                                <tr class="equipment-log-columns">
+                                    <th>ĐƠN VỊ GỬI</th>
+                                    <th>NGƯỜI GỬI</th>
+                                    <th>THIẾT BỊ GỬI</th>
+                                    <th>TÌNH TRẠNG GỬI</th>
+                                    <th>HÌNH ẢNH GỬI</th>
+                                    <th>TRẠNG THÁI GỬI</th>
+                                    <th>ĐƠN VỊ NHẬN</th>
+                                    <th>NGƯỜI NHẬN</th>
+                                    <th>THIẾT BỊ NHẬN</th>
+                                    <th>TÌNH TRẠNG NHẬN</th>
+                                    <th>HÌNH ẢNH NHẬN</th>
+                                    <th>TRẠNG THÁI NHẬN</th>
+                                </tr>
+                            </thead>
+                            <tbody id="equipmentLogRows">
+                                <tr><td colspan="17" class="equipment-log-empty">Đang tải nhật ký thiết bị...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="equipment-log-pagination" aria-label="Phân trang nhật ký thiết bị">
+                        <button type="button" id="equipmentLogPrevPageBtn" disabled>‹ Trước</button>
+                        <span id="equipmentLogPageInfo" aria-live="polite">Trang 1 / 1</span>
+                        <button type="button" id="equipmentLogNextPageBtn" disabled>Tiếp ›</button>
+                    </div>
+                </div>
+            </div>
+            <div id="equipmentLogEditorModal" class="modal menu-detail-modal equipment-log-editor-modal" role="dialog" aria-modal="true" aria-labelledby="equipmentLogEditorTitle" aria-hidden="true">
+                <div class="modal-content menu-detail-content equipment-log-editor-content">
+                    <button type="button" class="menu-detail-close" aria-label="Đóng">&times;</button>
+                    <h2 id="equipmentLogEditorTitle">Thêm nhật ký thiết bị</h2>
+                    <button type="button" class="menu-detail-back" data-menu-parent="equipmentLogModal">‹ Quay lại nhật ký</button>
+                    <form id="equipmentLogForm" class="equipment-log-form">
+                        <input type="hidden" name="id">
+                        <label>Ngày<input type="date" name="date" required></label>
+                        <label>Đơn vị gửi<input type="text" name="senderUnit" value="Bộ phận IT" maxlength="120"></label>
+                        <label>Người gửi<input type="text" name="senderName" maxlength="160" autocomplete="off" placeholder="Chọn nhân viên IT"></label>
+                        <label>Thiết bị gửi<input type="text" name="senderEquipment" maxlength="240"></label>
+                        <label>Tình trạng gửi<input type="text" name="senderCondition" maxlength="500"></label>
+                        <label>Hình ảnh gửi (đường dẫn)<input type="url" name="senderImage" maxlength="1000"></label>
+                        <label>Trạng thái gửi
+                            <select name="senderStatus">
+                                <option value="">Chưa cập nhật</option>
+                                <option value="ĐÃ XỬ LÝ" style="background:#ffc9c4;color:#b42318">ĐÃ XỬ LÝ</option>
+                                <option value="ĐANG XỬ LÝ" style="background:#bfddf5;color:#1762a5">ĐANG XỬ LÝ</option>
+                                <option value="CHƯA XỬ LÝ" style="background:#ffe5a6;color:#795500">CHƯA XỬ LÝ</option>
+                                <option value="ĐÃ GỬI" style="background:#147d52;color:#fff">ĐÃ GỬI</option>
+                                <option value="ĐANG GỬI" style="background:#e7d0f5;color:#7441a1">ĐANG GỬI</option>
+                                <option value="ĐÃ NHẬN" style="background:#1762ad;color:#fff">ĐÃ NHẬN</option>
+                                <option value="CHẬM TIẾN ĐỘ" style="background:#e2e3e5;color:#555b61">CHẬM TIẾN ĐỘ</option>
+                            </select>
+                        </label>
+                        <label>Đơn vị nhận<input type="text" name="recipientUnit" maxlength="120" autocomplete="off" placeholder="Chọn đơn vị cửa hàng"></label>
+                        <label>Người nhận<input type="text" name="recipientName" maxlength="160" autocomplete="off" placeholder="Chọn đơn vị nhận trước" disabled></label>
+                        <label>Thiết bị nhận<input type="text" name="recipientEquipment" maxlength="240"></label>
+                        <label>Tình trạng nhận<input type="text" name="recipientCondition" maxlength="500"></label>
+                        <label>Hình ảnh nhận (đường dẫn)<input type="url" name="recipientImage" maxlength="1000"></label>
+                        <label>Trạng thái nhận
+                            <select name="recipientStatus">
+                                <option value="">Chưa cập nhật</option>
+                                <option value="ĐÃ XỬ LÝ" style="background:#ffc9c4;color:#b42318">ĐÃ XỬ LÝ</option>
+                                <option value="ĐANG XỬ LÝ" style="background:#bfddf5;color:#1762a5">ĐANG XỬ LÝ</option>
+                                <option value="CHƯA XỬ LÝ" style="background:#ffe5a6;color:#795500">CHƯA XỬ LÝ</option>
+                                <option value="ĐÃ GỬI" style="background:#147d52;color:#fff">ĐÃ GỬI</option>
+                                <option value="ĐANG GỬI" style="background:#e7d0f5;color:#7441a1">ĐANG GỬI</option>
+                                <option value="ĐÃ NHẬN" style="background:#1762ad;color:#fff">ĐÃ NHẬN</option>
+                                <option value="CHẬM TIẾN ĐỘ" style="background:#e2e3e5;color:#555b61">CHẬM TIẾN ĐỘ</option>
+                            </select>
+                        </label>
+                        <label>Lưu ý<input type="text" name="note" maxlength="1000"></label>
+                        <label>Chuyển trả<input type="text" name="returnTransfer" maxlength="500"></label>
+                        <label>Ngày trả<input type="date" name="returnDate"></label>
+                        <div class="equipment-log-form-actions">
+                            <button type="button" id="equipmentLogCancelBtn" class="btn-edit">Hủy</button>
+                            <button type="submit" id="equipmentLogSaveBtn" class="btn-add">Lưu nhật ký</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
             <div id="nbItScheduleModal" class="modal menu-detail-modal nb-it-schedule-modal" role="dialog" aria-modal="true" aria-labelledby="nbItScheduleTitle" aria-hidden="true">
                 <div class="modal-content nb-it-schedule-content">
                     <button type="button" class="menu-detail-close" aria-label="Đóng">&times;</button>
-                    <button type="button" class="menu-detail-back" data-menu-parent="workScheduleModal">‹ Quay lại</button>
+                    <button type="button" class="menu-detail-back" data-menu-parent="calendarManagementModal">‹ Quay lại</button>
                     <header class="nb-it-header">
                         <div>
                             <h2 id="nbItScheduleTitle">LỊCH NB - IT</h2>
@@ -697,7 +802,7 @@
             <div id="importExportModal" class="modal menu-detail-modal" role="dialog" aria-modal="true" aria-labelledby="importExportTitle" aria-hidden="true">
                 <div class="modal-content menu-detail-content">
                     <button type="button" class="menu-detail-close" aria-label="Đóng">&times;</button>
-                    <h2 id="importExportTitle">Import / Export</h2>
+                    <h2 id="importExportTitle">Thao tác công việc</h2>
                     <div class="menu-detail-sections">
                         <button type="button" class="menu-category-btn" data-menu-modal="exportTasksModal">
                             <span class="menu-category-icon">📤</span>
@@ -712,6 +817,16 @@
                         <button type="button" class="menu-category-btn" data-menu-modal="taskTemplateModal">
                             <span class="menu-category-icon">📄</span>
                             <span class="menu-category-text">Mẫu công việc</span>
+                            <span class="menu-category-arrow">›</span>
+                        </button>
+                        <button type="button" class="menu-category-btn" data-menu-modal="duplicateTaskModal">
+                            <span class="menu-category-icon">📑</span>
+                            <span class="menu-category-text">Nhân bản công việc</span>
+                            <span class="menu-category-arrow">›</span>
+                        </button>
+                        <button type="button" class="menu-category-btn" data-menu-modal="deleteTaskModal">
+                            <span class="menu-category-icon">🗑️</span>
+                            <span class="menu-category-text">Xóa công việc</span>
                             <span class="menu-category-arrow">›</span>
                         </button>
                     </div>
@@ -811,29 +926,11 @@
                     </section>
                 </div>
             </div>
-            <div id="taskActionsModal" class="modal menu-detail-modal" role="dialog" aria-modal="true" aria-labelledby="taskActionsTitle" aria-hidden="true">
-                <div class="modal-content menu-detail-content">
-                    <button type="button" class="menu-detail-close" aria-label="Đóng">&times;</button>
-                    <h2 id="taskActionsTitle">Thao tác công việc</h2>
-                    <div class="menu-detail-sections">
-                        <button type="button" class="menu-category-btn" data-menu-modal="duplicateTaskModal">
-                            <span class="menu-category-icon">📑</span>
-                            <span class="menu-category-text">Nhân bản công việc</span>
-                            <span class="menu-category-arrow">›</span>
-                        </button>
-                        <button type="button" class="menu-category-btn" data-menu-modal="deleteTaskModal">
-                            <span class="menu-category-icon">🗑️</span>
-                            <span class="menu-category-text">Xóa công việc</span>
-                            <span class="menu-category-arrow">›</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
             <div id="duplicateTaskModal" class="modal menu-detail-modal" role="dialog" aria-modal="true" aria-labelledby="duplicateTaskTitle" aria-hidden="true">
                 <div class="modal-content menu-detail-content task-management-content">
                     <button type="button" class="menu-detail-close" aria-label="Đóng">&times;</button>
                     <h2 id="duplicateTaskTitle">Nhân bản công việc</h2>
-                    <button type="button" class="menu-detail-back" data-menu-parent="taskActionsModal">‹ Quay lại</button>
+                    <button type="button" class="menu-detail-back" data-menu-parent="importExportModal">‹ Quay lại</button>
                     <section class="menu-section">
                         <h3 class="menu-section-title">Chọn ngày để nhân bản</h3>
                         <button id="duplicateDayBtn" class="btn-duplicate-day menu-btn">Nhân bản công việc</button>
@@ -844,7 +941,7 @@
                 <div class="modal-content menu-detail-content task-management-content">
                     <button type="button" class="menu-detail-close" aria-label="Đóng">&times;</button>
                     <h2 id="deleteTaskTitle">Xóa công việc</h2>
-                    <button type="button" class="menu-detail-back" data-menu-parent="taskActionsModal">‹ Quay lại</button>
+                    <button type="button" class="menu-detail-back" data-menu-parent="importExportModal">‹ Quay lại</button>
                     <section class="menu-section">
                         <h3 class="menu-section-title">Chọn phạm vi cần xóa</h3>
                         <select id="deleteSelectMain" class="menu-form-input">

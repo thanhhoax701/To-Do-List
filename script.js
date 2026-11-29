@@ -2535,6 +2535,18 @@ document.addEventListener('DOMContentLoaded', function () {
     if (scheduleAssigneeInput) {
         setupEmployeeAutocomplete(scheduleAssigneeInput, 'scheduleAssignee');
     }
+    setupEmployeeAutocomplete(
+        document.querySelector('#equipmentLogForm [name="senderName"]'),
+        'equipmentSender'
+    );
+    setupEmployeeAutocomplete(
+        document.querySelector('#equipmentLogForm [name="recipientUnit"]'),
+        'equipmentRecipientUnit'
+    );
+    setupEmployeeAutocomplete(
+        document.querySelector('#equipmentLogForm [name="recipientName"]'),
+        'equipmentRecipientName'
+    );
 
     // ========== SEARCH EVENT LISTENERS ==========
     if (searchPeriod) {
@@ -5518,6 +5530,7 @@ let employeeRequesterOptions = [];
 let employeeAssigneeOptions = [];
 let employeeUnitOptions = [];
 let selectedTaskRequesterUnit = '';
+let selectedEquipmentRecipientUnit = '';
 let originalTaskRequesterValue = '';
 const scheduleUnitExcludedOptions = new Set([
     'ban hang',
@@ -5749,9 +5762,11 @@ function parseScheduleAssignees(value) {
 function renderEmployeeAutocomplete() {
     if (!activeEmployeeAutocomplete) return;
     const { input, popup, type } = activeEmployeeAutocomplete;
-    const isUnitField = type === 'unit' || type === 'scheduleUnit' || type === 'employeeDirectoryUnit';
+    const isUnitField = type === 'unit' || type === 'scheduleUnit' ||
+        type === 'employeeDirectoryUnit' || type === 'equipmentRecipientUnit';
     const isEmployeeDirectoryUnit = type === 'employeeDirectoryUnit';
     const isScheduleAssignee = type === 'scheduleAssignee';
+    const isEquipmentRecipientName = type === 'equipmentRecipientName';
     const isMultiPersonField = type === 'requester' || type === 'assignee' || isScheduleAssignee;
     const queryValue = isMultiPersonField ? input.value.split(',').pop().trim() : input.value;
     const query = isEmployeeDirectoryUnit && input.value === employeeSelectedUnit
@@ -5766,11 +5781,22 @@ function renderEmployeeAutocomplete() {
             normalizeEmployeeText(item.location) === selectedTaskUnit
         )
         : [];
+    const equipmentRecipientsInSelectedUnit = isEquipmentRecipientName && selectedEquipmentRecipientUnit
+        ? employeeRequesterOptions.filter(item =>
+            normalizeEmployeeText(item.location) === normalizeEmployeeText(selectedEquipmentRecipientUnit)
+        )
+        : [];
     let source;
     if (isUnitField) {
-        source = employeeUnitOptions.filter(item => !isExcludedEmployeeUnit(item.value));
-    } else if (type === 'assignee' || isScheduleAssignee) {
+        source = employeeUnitOptions.filter(item =>
+            !isExcludedEmployeeUnit(item.value) &&
+            (type !== 'equipmentRecipientUnit' ||
+                (item.filterType === 'location' && normalizeEmployeeText(item.value) !== 'chua phan loai'))
+        );
+    } else if (type === 'assignee' || type === 'equipmentSender' || isScheduleAssignee) {
         source = employeeAssigneeOptions;
+    } else if (isEquipmentRecipientName) {
+        source = equipmentRecipientsInSelectedUnit;
     } else if (type === 'requester' && requestersInSelectedUnit.length) {
         source = requestersInSelectedUnit;
     } else {
@@ -5791,6 +5817,8 @@ function renderEmployeeAutocomplete() {
         empty.className = 'employee-autocomplete-empty';
         empty.textContent = hasReachedAssigneeLimit
             ? 'Đã chọn tối đa 5 người'
+            : isEquipmentRecipientName && !selectedEquipmentRecipientUnit
+                ? 'Chọn đơn vị nhận trước'
             : query ? 'Không tìm thấy kết quả phù hợp' : 'Chưa có dữ liệu gợi ý';
         popup.appendChild(empty);
         positionEmployeeAutocomplete();
@@ -5867,6 +5895,13 @@ function renderEmployeeAutocomplete() {
                 requesterInput.disabled = false;
                 requesterInput.placeholder = 'Tìm và chọn người yêu cầu';
                 requesterInput.setAttribute('aria-disabled', 'false');
+            } else if (type === 'equipmentRecipientUnit') {
+                selectedEquipmentRecipientUnit = item.value;
+                input.value = item.value;
+                const recipientNameInput = document.querySelector('#equipmentLogForm [name="recipientName"]');
+                recipientNameInput.value = '';
+                recipientNameInput.disabled = false;
+                recipientNameInput.placeholder = 'Chọn người nhận';
             } else {
                 input.value = item.value;
             }
@@ -5894,7 +5929,10 @@ async function openEmployeeAutocomplete(input, type) {
         unit: 'employeeUnitList',
         employeeDirectoryUnit: 'employeeDirectoryUnitList',
         scheduleUnit: 'scheduleUnitEmployeeList',
-        scheduleAssignee: 'scheduleAssigneeEmployeeList'
+        scheduleAssignee: 'scheduleAssigneeEmployeeList',
+        equipmentSender: 'equipmentSenderEmployeeList',
+        equipmentRecipientUnit: 'equipmentRecipientUnitList',
+        equipmentRecipientName: 'equipmentRecipientNameList'
     };
     popup.id = popupIds[type];
     popup.setAttribute('role', 'listbox');
@@ -9015,8 +9053,9 @@ function applyRolePermissions() {
 
     // Ẩn nút toggle menu cho member; khi sidebar mở cũng ẩn để không đè tiêu đề
     syncMenuToggleVisibility();
-    const workScheduleMenu = document.querySelector('.side-menu-content > [data-menu-modal="workScheduleModal"]');
-    if (workScheduleMenu) workScheduleMenu.style.display = isDepartment ? 'none' : '';
+    document.querySelectorAll('#calendarManagementModal .work-schedule-section').forEach(button => {
+        button.style.display = isDepartment ? 'none' : '';
+    });
 
     // Ẩn nút lựa chọn NB cho member
     if (selectNbDayBtn) selectNbDayBtn.style.display = isReadOnlyRole ? 'none' : 'inline-block';
@@ -9723,10 +9762,392 @@ if (menuCloseBtn && sideMenuPanel) {
 
 const menuDetailModals = Array.from(document.querySelectorAll('.menu-detail-modal'));
 
+const equipmentLogFields = [
+    'date',
+    'senderUnit',
+    'senderName',
+    'senderEquipment',
+    'senderCondition',
+    'senderImage',
+    'senderStatus',
+    'recipientUnit',
+    'recipientName',
+    'recipientEquipment',
+    'recipientCondition',
+    'recipientImage',
+    'recipientStatus',
+    'note',
+    'returnTransfer',
+    'returnDate'
+];
+const equipmentLogStatusStyles = {
+    'ĐÃ XỬ LÝ': { className: 'is-processed', background: '#ffc9c4', color: '#b42318' },
+    'ĐANG XỬ LÝ': { className: 'is-processing', background: '#bfddf5', color: '#1762a5' },
+    'CHƯA XỬ LÝ': { className: 'is-unprocessed', background: '#ffe5a6', color: '#795500' },
+    'ĐÃ GỬI': { className: 'is-sent', background: '#147d52', color: '#fff' },
+    'ĐANG GỬI': { className: 'is-sending', background: '#e7d0f5', color: '#7441a1' },
+    'ĐÃ NHẬN': { className: 'is-received', background: '#1762ad', color: '#fff' },
+    'CHẬM TIẾN ĐỘ': { className: 'is-delayed', background: '#e2e3e5', color: '#555b61' }
+};
+const equipmentLogPageSize = 50;
+let equipmentLogPage = 1;
+let equipmentLogRecords = [];
+let equipmentRecipientConditionCustomized = false;
+let equipmentRecipientEquipmentCustomized = false;
+
+function syncEquipmentLogStatusSelect(select) {
+    const style = equipmentLogStatusStyles[select.value];
+    select.style.backgroundColor = style?.background || '#fff';
+    select.style.color = style?.color || '#1e293b';
+}
+
+const equipmentLogForm = document.getElementById('equipmentLogForm');
+const equipmentSenderEquipmentInput = equipmentLogForm.elements.namedItem('senderEquipment');
+const equipmentRecipientEquipmentInput = equipmentLogForm.elements.namedItem('recipientEquipment');
+const equipmentSenderConditionInput = equipmentLogForm.elements.namedItem('senderCondition');
+const equipmentRecipientConditionInput = equipmentLogForm.elements.namedItem('recipientCondition');
+const equipmentRecipientUnitInput = equipmentLogForm.elements.namedItem('recipientUnit');
+const equipmentRecipientNameInput = equipmentLogForm.elements.namedItem('recipientName');
+
+equipmentSenderEquipmentInput.addEventListener('input', () => {
+    if (!equipmentRecipientEquipmentCustomized) {
+        equipmentRecipientEquipmentInput.value = equipmentSenderEquipmentInput.value;
+    }
+});
+equipmentRecipientEquipmentInput.addEventListener('input', () => {
+    equipmentRecipientEquipmentCustomized =
+        equipmentRecipientEquipmentInput.value !== equipmentSenderEquipmentInput.value;
+});
+equipmentSenderConditionInput.addEventListener('input', () => {
+    if (!equipmentRecipientConditionCustomized) {
+        equipmentRecipientConditionInput.value = equipmentSenderConditionInput.value;
+    }
+});
+equipmentRecipientConditionInput.addEventListener('input', () => {
+    equipmentRecipientConditionCustomized =
+        equipmentRecipientConditionInput.value !== equipmentSenderConditionInput.value;
+});
+equipmentRecipientUnitInput.addEventListener('input', () => {
+    if (equipmentRecipientUnitInput.value === selectedEquipmentRecipientUnit) return;
+    selectedEquipmentRecipientUnit = '';
+    equipmentRecipientNameInput.value = '';
+    equipmentRecipientNameInput.disabled = true;
+    equipmentRecipientNameInput.placeholder = 'Chọn đơn vị nhận trước';
+});
+document.querySelectorAll('#equipmentLogForm select[name$="Status"]').forEach(select => {
+    syncEquipmentLogStatusSelect(select);
+    select.addEventListener('change', () => syncEquipmentLogStatusSelect(select));
+});
+
+function openEquipmentLogEditor(record = null, isDuplicate = false) {
+    if (!isAdmin()) return;
+    const form = document.getElementById('equipmentLogForm');
+    const editorModal = document.getElementById('equipmentLogEditorModal');
+    const parentModal = document.getElementById('equipmentLogModal');
+    if (!form || !editorModal || !parentModal) {
+        console.error('Không tìm thấy giao diện chỉnh sửa nhật ký thiết bị.');
+        return;
+    }
+
+    form.reset();
+    form.elements.namedItem('id').value = isDuplicate ? '' : (record?.id || '');
+    form.elements.namedItem('date').value = record?.date || getTodayString();
+    equipmentLogFields.slice(1).forEach(field => {
+        form.elements.namedItem(field).value = record?.[field] || '';
+    });
+    form.elements.namedItem('senderUnit').value = record?.senderUnit || 'Bộ phận IT';
+    equipmentRecipientEquipmentCustomized = Boolean(
+        record?.recipientEquipment && record.recipientEquipment !== record.senderEquipment
+    );
+    if (!record?.recipientEquipment) {
+        equipmentRecipientEquipmentInput.value = record?.senderEquipment || '';
+    }
+    equipmentRecipientConditionCustomized = Boolean(
+        record?.recipientCondition && record.recipientCondition !== record.senderCondition
+    );
+    if (!record?.recipientCondition) {
+        equipmentRecipientConditionInput.value = record?.senderCondition || '';
+    }
+    selectedEquipmentRecipientUnit = record?.recipientUnit || '';
+    equipmentRecipientNameInput.disabled = !selectedEquipmentRecipientUnit;
+    equipmentRecipientNameInput.placeholder = selectedEquipmentRecipientUnit
+        ? 'Chọn người nhận'
+        : 'Chọn đơn vị nhận trước';
+    document.querySelectorAll('#equipmentLogForm select[name$="Status"]').forEach(syncEquipmentLogStatusSelect);
+    document.getElementById('equipmentLogEditorTitle').textContent = isDuplicate
+        ? 'Chỉnh sửa bản sao nhật ký thiết bị'
+        : record
+            ? 'Sửa nhật ký thiết bị'
+            : 'Thêm nhật ký thiết bị';
+    closeMenuDetailModal(parentModal, false);
+    editorModal.classList.add('show');
+    editorModal.setAttribute('aria-hidden', 'false');
+    syncEquipmentLogScrollLock();
+    form.elements.namedItem('date').focus();
+}
+
+function returnToEquipmentLog() {
+    const editorModal = document.getElementById('equipmentLogEditorModal');
+    const parentModal = document.getElementById('equipmentLogModal');
+    closeMenuDetailModal(editorModal, false);
+    parentModal.classList.add('show');
+    parentModal.setAttribute('aria-hidden', 'false');
+    syncEquipmentLogScrollLock();
+    document.getElementById('equipmentLogAddBtn')?.focus();
+}
+
+function appendEquipmentLogCell(row, field, record) {
+    const cell = document.createElement('td');
+    const value = String(record[field] || '');
+    if (!value) {
+        cell.textContent = '—';
+        row.appendChild(cell);
+        return;
+    }
+
+    if (field === 'senderImage' || field === 'recipientImage') {
+        try {
+            const url = new URL(value);
+            if (url.protocol === 'http:' || url.protocol === 'https:') {
+                const link = document.createElement('a');
+                link.href = url.href;
+                link.target = '_blank';
+                link.rel = 'noopener noreferrer';
+                link.textContent = value;
+                link.title = value;
+                cell.appendChild(link);
+            } else {
+                cell.textContent = value;
+            }
+        } catch (error) {
+            cell.textContent = value;
+        }
+    } else if (field === 'date' || field === 'returnDate') {
+        cell.textContent = formatDisplayDate(value);
+    } else if (field === 'senderStatus' || field === 'recipientStatus') {
+        const status = document.createElement('span');
+        status.className = 'equipment-log-status';
+        const statusStyle = equipmentLogStatusStyles[value];
+        if (statusStyle) status.classList.add(statusStyle.className);
+        status.textContent = value;
+        cell.appendChild(status);
+    } else {
+        cell.textContent = value;
+    }
+    row.appendChild(cell);
+}
+
+function renderEquipmentLogPage() {
+    const rows = document.getElementById('equipmentLogRows');
+    const count = document.getElementById('equipmentLogCount');
+    const pageInfo = document.getElementById('equipmentLogPageInfo');
+    const previousButton = document.getElementById('equipmentLogPrevPageBtn');
+    const nextButton = document.getElementById('equipmentLogNextPageBtn');
+    if (!rows || !count) return;
+
+    const pageCount = Math.max(1, Math.ceil(equipmentLogRecords.length / equipmentLogPageSize));
+    equipmentLogPage = Math.min(Math.max(1, equipmentLogPage), pageCount);
+    count.textContent = `${equipmentLogRecords.length} nhật ký`;
+    if (pageInfo) pageInfo.textContent = `Trang ${equipmentLogPage} / ${pageCount}`;
+    if (previousButton) previousButton.disabled = equipmentLogPage <= 1;
+    if (nextButton) nextButton.disabled = equipmentLogPage >= pageCount;
+    rows.replaceChildren();
+
+    if (!equipmentLogRecords.length) {
+        const emptyRow = document.createElement('tr');
+        const emptyCell = document.createElement('td');
+        emptyCell.colSpan = equipmentLogFields.length + 1;
+        emptyCell.className = 'equipment-log-empty';
+        emptyCell.textContent = 'Chưa có nhật ký thiết bị.';
+        emptyRow.appendChild(emptyCell);
+        rows.appendChild(emptyRow);
+        return;
+    }
+
+    const pageStart = (equipmentLogPage - 1) * equipmentLogPageSize;
+    equipmentLogRecords.slice(pageStart, pageStart + equipmentLogPageSize).forEach(record => {
+        const row = document.createElement('tr');
+        equipmentLogFields.forEach(field => appendEquipmentLogCell(row, field, record));
+        const actionsCell = document.createElement('td');
+        const actions = document.createElement('div');
+        actions.className = 'equipment-log-row-actions';
+        const editButton = document.createElement('button');
+        editButton.type = 'button';
+        editButton.dataset.equipmentLogAction = 'edit';
+        editButton.dataset.equipmentLogId = record.id;
+        editButton.textContent = '✎';
+        editButton.setAttribute('aria-label', 'Chỉnh Sửa nhật ký thiết bị');
+        editButton.title = 'Chỉnh Sửa';
+        const duplicateButton = document.createElement('button');
+        duplicateButton.type = 'button';
+        duplicateButton.dataset.equipmentLogAction = 'duplicate';
+        duplicateButton.dataset.equipmentLogId = record.id;
+        duplicateButton.textContent = '⧉';
+        duplicateButton.setAttribute('aria-label', 'Nhân Bản nhật ký thiết bị');
+        duplicateButton.title = 'Nhân Bản';
+        const deleteButton = document.createElement('button');
+        deleteButton.type = 'button';
+        deleteButton.dataset.equipmentLogAction = 'delete';
+        deleteButton.dataset.equipmentLogId = record.id;
+        deleteButton.textContent = '🗑';
+        deleteButton.setAttribute('aria-label', 'Xóa nhật ký thiết bị');
+        deleteButton.title = 'Xóa';
+        actions.append(editButton, duplicateButton, deleteButton);
+        actionsCell.appendChild(actions);
+        row.appendChild(actionsCell);
+        rows.appendChild(row);
+    });
+}
+
+async function loadEquipmentLog() {
+    const rows = document.getElementById('equipmentLogRows');
+    const count = document.getElementById('equipmentLogCount');
+    if (!rows || !count || !isAdmin()) return;
+    const previousButton = document.getElementById('equipmentLogPrevPageBtn');
+    const nextButton = document.getElementById('equipmentLogNextPageBtn');
+    rows.replaceChildren();
+    count.textContent = 'Đang tải nhật ký...';
+    if (previousButton) previousButton.disabled = true;
+    if (nextButton) nextButton.disabled = true;
+    try {
+        const snapshot = await get(ref(db, 'equipmentTransferLogs'));
+        const records = [];
+        if (snapshot.exists()) {
+            snapshot.forEach(child => {
+                const value = child.val();
+                if (value && typeof value === 'object') records.push({ id: child.key, ...value });
+            });
+        }
+        records.sort((first, second) =>
+            String(first.date || '').localeCompare(String(second.date || '')) ||
+            String(first.id).localeCompare(String(second.id))
+        );
+        equipmentLogRecords = records;
+        renderEquipmentLogPage();
+    } catch (error) {
+        console.error('Không thể tải nhật ký thiết bị:', error);
+        count.textContent = 'Không thể tải nhật ký thiết bị.';
+        if (previousButton) previousButton.disabled = true;
+        if (nextButton) nextButton.disabled = true;
+        const errorRow = document.createElement('tr');
+        const errorCell = document.createElement('td');
+        errorCell.colSpan = equipmentLogFields.length + 1;
+        errorCell.className = 'equipment-log-empty';
+        errorCell.textContent = 'Tải nhật ký thất bại. Vui lòng đóng và mở lại mục này.';
+        errorRow.appendChild(errorCell);
+        rows.appendChild(errorRow);
+        await showCustomAlert(`Không thể tải nhật ký thiết bị: ${error?.message || String(error)}`);
+    }
+}
+
+document.getElementById('equipmentLogPrevPageBtn')?.addEventListener('click', () => {
+    if (equipmentLogPage <= 1) return;
+    equipmentLogPage -= 1;
+    renderEquipmentLogPage();
+});
+document.getElementById('equipmentLogNextPageBtn')?.addEventListener('click', () => {
+    const pageCount = Math.ceil(equipmentLogRecords.length / equipmentLogPageSize);
+    if (equipmentLogPage >= pageCount) return;
+    equipmentLogPage += 1;
+    renderEquipmentLogPage();
+});
+
+document.getElementById('equipmentLogAddBtn')?.addEventListener('click', () => openEquipmentLogEditor());
+document.getElementById('equipmentLogCancelBtn')?.addEventListener('click', returnToEquipmentLog);
+document.getElementById('equipmentLogRows')?.addEventListener('click', async event => {
+    const button = event.target.closest('button[data-equipment-log-action]');
+    if (!button || !isAdmin()) return;
+    const recordId = button.dataset.equipmentLogId;
+    if (button.dataset.equipmentLogAction === 'edit') {
+        try {
+            const snapshot = await get(ref(db, `equipmentTransferLogs/${recordId}`));
+            if (!snapshot.exists()) {
+                await showCustomAlert('Nhật ký này không còn tồn tại. Vui lòng tải lại danh sách.');
+                await loadEquipmentLog();
+                return;
+            }
+            openEquipmentLogEditor({ id: recordId, ...snapshot.val() });
+        } catch (error) {
+            console.error('Không thể tải nhật ký cần chỉnh sửa:', error);
+            await showCustomAlert(`Không thể mở nhật ký: ${error?.message || String(error)}`);
+            await loadEquipmentLog();
+        }
+        return;
+    }
+    if (button.dataset.equipmentLogAction === 'duplicate') {
+        try {
+            const snapshot = await get(ref(db, `equipmentTransferLogs/${recordId}`));
+            if (!snapshot.exists()) {
+                await showCustomAlert('Nhật ký này không còn tồn tại. Vui lòng tải lại danh sách.');
+                await loadEquipmentLog();
+                return;
+            }
+            openEquipmentLogEditor({ ...snapshot.val(), id: recordId }, true);
+        } catch (error) {
+            console.error('Không thể tải nhật ký cần nhân bản:', error);
+            await showCustomAlert(`Không thể nhân bản nhật ký: ${error?.message || String(error)}`);
+            await loadEquipmentLog();
+        }
+        return;
+    }
+    const confirmed = await showCustomConfirm('Bạn có chắc muốn xóa nhật ký thiết bị này?');
+    if (!confirmed) return;
+    try {
+        await remove(ref(db, `equipmentTransferLogs/${recordId}`));
+        await loadEquipmentLog();
+    } catch (error) {
+        console.error('Không thể xóa nhật ký thiết bị:', error);
+        await showCustomAlert(`Không thể xóa nhật ký: ${error?.message || String(error)}`);
+    }
+});
+
+document.getElementById('equipmentLogForm')?.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!isAdmin()) {
+        await showCustomAlert('Bạn không có quyền cập nhật nhật ký thiết bị.');
+        return;
+    }
+    const form = event.currentTarget;
+    const id = form.elements.namedItem('id').value;
+    const record = {};
+    equipmentLogFields.forEach(field => {
+        record[field] = String(form.elements.namedItem(field).value || '').trim();
+    });
+    if (!isValidYmd(record.date) || (record.returnDate && !isValidYmd(record.returnDate))) {
+        await showCustomAlert('Vui lòng nhập ngày hợp lệ.');
+        return;
+    }
+    const saveButton = document.getElementById('equipmentLogSaveBtn');
+    saveButton.disabled = true;
+    try {
+        if (id) {
+            await update(ref(db, `equipmentTransferLogs/${id}`), {
+                ...record,
+                updatedAt: Date.now()
+            });
+        } else {
+            const entryRef = push(ref(db, 'equipmentTransferLogs'));
+            await set(entryRef, {
+                ...record,
+                createdAt: Date.now(),
+                updatedAt: Date.now()
+            });
+        }
+        returnToEquipmentLog();
+        await loadEquipmentLog();
+    } catch (error) {
+        console.error('Không thể lưu nhật ký thiết bị:', error);
+        await showCustomAlert(`Không thể lưu nhật ký: ${error?.message || String(error)}`);
+    } finally {
+        saveButton.disabled = false;
+    }
+});
+
 function closeMenuDetailModal(menuModal, restoreFocus = true) {
     if (!menuModal) return;
     menuModal.classList.remove('show');
     menuModal.setAttribute('aria-hidden', 'true');
+    syncEquipmentLogScrollLock();
     if (menuModal.id === 'scheduleEditorModal') {
         setScheduleFormMode();
         if (restoreFocus && scheduleManagementModalIsOpen() && openScheduleFormBtn) {
@@ -9739,6 +10160,14 @@ function closeMenuDetailModal(menuModal, restoreFocus = true) {
         return;
     }
     if (restoreFocus && menuToggleBtn && menuToggleBtn.style.display !== 'none') menuToggleBtn.focus();
+}
+
+function syncEquipmentLogScrollLock() {
+    const equipmentLogModal = document.getElementById('equipmentLogModal');
+    const equipmentLogEditorModal = document.getElementById('equipmentLogEditorModal');
+    const isOpen = [equipmentLogModal, equipmentLogEditorModal]
+        .some(modal => modal?.classList.contains('show'));
+    document.documentElement.classList.toggle('equipment-log-open', isOpen);
 }
 
 function scheduleManagementModalIsOpen() {
@@ -9780,12 +10209,14 @@ document.querySelectorAll('.menu-category-btn[data-menu-modal]').forEach(button 
         syncMenuToggleVisibility();
         menuModal.classList.add('show');
         menuModal.setAttribute('aria-hidden', 'false');
+        syncEquipmentLogScrollLock();
         const closeButton = menuModal.querySelector('.menu-detail-close');
         if (closeButton) closeButton.focus();
         if (menuModal.id === 'scheduleManagementModal') loadScheduleList();
         if (menuModal.id === 'nbItScheduleModal') loadNbItSchedule();
         if (menuModal.id === 'employeesModal') loadEmployees();
         if (menuModal.id === 'taskTemplateModal') refreshTaskTemplateStatus();
+        if (menuModal.id === 'equipmentLogModal') loadEquipmentLog();
     });
 });
 

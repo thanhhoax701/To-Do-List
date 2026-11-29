@@ -34,6 +34,10 @@
       ".read": true,
       ".write": true
     },
+    "equipmentTransferLogs": {
+      ".read": true,
+      ".write": true
+    },
     "taskExportTemplates": {
       ".read": true,
       ".write": true
