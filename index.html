@@ -161,6 +161,11 @@
                         <span class="menu-category-text">4. NHẬT KÝ THIẾT BỊ</span>
                         <span class="menu-category-arrow">›</span>
                     </button>
+                    <button type="button" class="menu-category-btn" data-menu-modal="equipmentProposalModal">
+                        <span class="menu-category-icon">🧾</span>
+                        <span class="menu-category-text">5. PHIẾU ĐỀ XUẤT CCDC</span>
+                        <span class="menu-category-arrow">›</span>
+                    </button>
                 </div>
             </div>
             <div id="calendarManagementModal" class="modal menu-detail-modal" role="dialog" aria-modal="true" aria-labelledby="calendarManagementTitle" aria-hidden="true">
@@ -420,12 +425,12 @@
                         <label>Người gửi<input type="text" name="senderName" maxlength="160" autocomplete="off" placeholder="Chọn nhân viên IT"></label>
                         <label>Thiết bị gửi<input type="text" name="senderEquipment" maxlength="240"></label>
                         <label>Tình trạng gửi<input type="text" name="senderCondition" maxlength="500"></label>
-                        <div class="equipment-log-image-field" data-equipment-image-field="senderImage" tabindex="0" role="group" aria-label="Hình ảnh gửi">
-                            <span class="equipment-log-image-label">Hình ảnh gửi</span>
+                        <div class="realtime-image-field" data-image-field="senderImage" tabindex="0" role="group" aria-label="Hình ảnh gửi">
+                            <span class="realtime-image-label">Hình ảnh gửi</span>
                             <input type="hidden" name="senderImage">
-                            <input class="equipment-log-image-file" type="file" accept="image/*" aria-label="Tải hình ảnh gửi lên">
-                            <span class="equipment-log-image-hint">Chọn ảnh hoặc bấm vào đây rồi dán ảnh (Ctrl+V)</span>
-                            <img class="equipment-log-image-preview" alt="Xem trước hình ảnh gửi" hidden>
+                            <input class="realtime-image-file" type="file" accept="image/*" aria-label="Tải hình ảnh gửi lên">
+                            <span class="realtime-image-hint">Chọn ảnh hoặc bấm vào đây rồi dán ảnh (Ctrl+V)</span>
+                            <img class="realtime-image-preview" alt="Xem trước hình ảnh gửi" hidden>
                         </div>
                         <label>Trạng thái gửi
                             <select name="senderStatus">
@@ -443,12 +448,12 @@
                         <label>Người nhận<input type="text" name="recipientName" maxlength="160" autocomplete="off" placeholder="Chọn đơn vị nhận trước" disabled></label>
                         <label>Thiết bị nhận<input type="text" name="recipientEquipment" maxlength="240"></label>
                         <label>Tình trạng nhận<input type="text" name="recipientCondition" maxlength="500"></label>
-                        <div class="equipment-log-image-field" data-equipment-image-field="recipientImage" tabindex="0" role="group" aria-label="Hình ảnh nhận">
-                            <span class="equipment-log-image-label">Hình ảnh nhận</span>
+                        <div class="realtime-image-field" data-image-field="recipientImage" tabindex="0" role="group" aria-label="Hình ảnh nhận">
+                            <span class="realtime-image-label">Hình ảnh nhận</span>
                             <input type="hidden" name="recipientImage">
-                            <input class="equipment-log-image-file" type="file" accept="image/*" aria-label="Tải hình ảnh nhận lên">
-                            <span class="equipment-log-image-hint">Chọn ảnh hoặc bấm vào đây rồi dán ảnh (Ctrl+V)</span>
-                            <img class="equipment-log-image-preview" alt="Xem trước hình ảnh nhận" hidden>
+                            <input class="realtime-image-file" type="file" accept="image/*" aria-label="Tải hình ảnh nhận lên">
+                            <span class="realtime-image-hint">Chọn ảnh hoặc bấm vào đây rồi dán ảnh (Ctrl+V)</span>
+                            <img class="realtime-image-preview" alt="Xem trước hình ảnh nhận" hidden>
                         </div>
                         <label>Trạng thái nhận
                             <select name="recipientStatus">
@@ -476,6 +481,154 @@
                 <button type="button" class="equipment-log-image-viewer-close" aria-label="Đóng hình ảnh">&times;</button>
                 <img id="equipmentLogImageViewerImage" alt="Hình ảnh thiết bị phóng lớn">
             </div>
+            <div id="equipmentProposalModal" class="modal menu-detail-modal equipment-log-modal equipment-proposal-modal" role="dialog" aria-modal="true" aria-labelledby="equipmentProposalTitle" aria-hidden="true">
+                <div class="modal-content equipment-log-content">
+                    <button type="button" class="menu-detail-close" aria-label="Đóng">&times;</button>
+                    <h2 id="equipmentProposalTitle">PHIẾU ĐỀ XUẤT CCDC</h2>
+                    <div class="equipment-log-toolbar">
+                        <p id="equipmentProposalCount" role="status" aria-live="polite">Đang tải phiếu đề xuất...</p>
+                        <button type="button" id="equipmentProposalAddBtn" class="btn-add">＋ Thêm phiếu đề xuất</button>
+                    </div>
+                    <div id="equipmentProposalTableWrap" class="equipment-log-table-wrap">
+                        <table class="equipment-log-table equipment-proposal-table">
+                            <colgroup>
+                                <col style="width:3%">
+                                <col style="width:4%">
+                                <col style="width:5%">
+                                <col style="width:6%">
+                                <col style="width:6%">
+                                <col style="width:6%">
+                                <col style="width:5%">
+                                <col style="width:6%">
+                                <col style="width:4%">
+                                <col style="width:7%">
+                                <col style="width:5%">
+                                <col style="width:5%">
+                                <col style="width:5%">
+                                <col style="width:5%">
+                                <col style="width:5%">
+                                <col style="width:5%">
+                                <col style="width:5%">
+                                <col style="width:5%">
+                                <col style="width:5%">
+                                <col style="width:3%">
+                            </colgroup>
+                            <thead>
+                                <tr class="equipment-log-groups">
+                                    <th rowspan="2">STT</th>
+                                    <th rowspan="2">ĐƠN VỊ</th>
+                                    <th rowspan="2">NGÀY GỬI</th>
+                                    <th rowspan="2">NGƯỜI GỬI / NGƯỜI ĐỀ XUẤT</th>
+                                    <th rowspan="2">TÊN CCDC ĐỀ XUẤT</th>
+                                    <th rowspan="2">LÍ DO ĐỀ XUẤT</th>
+                                    <th rowspan="2">HÌNH ẢNH MINH HỌA</th>
+                                    <th rowspan="2">NGƯỜI NHẬN PHIẾU ĐỀ XUẤT</th>
+                                    <th rowspan="2">THỜI GIAN NHẬN</th>
+                                    <th colspan="6">QUY TRÌNH GỬI → KÝ DUYỆT → GỬI LẠI PNS (BỘ PHẬN IT)</th>
+                                    <th rowspan="2">THỜI GIAN NHẬN CCDC</th>
+                                    <th rowspan="2">HÌNH ẢNH CCDC</th>
+                                    <th rowspan="2">TRẠNG THÁI</th>
+                                    <th rowspan="2">GHI CHÚ</th>
+                                    <th rowspan="2" aria-label="Thao tác"></th>
+                                </tr>
+                                <tr class="equipment-log-columns">
+                                    <th>NGƯỜI DUYỆT ĐỀ XUẤT (BỘ PHẬN IT)</th>
+                                    <th>THỜI GIAN DUYỆT (BỘ PHẬN IT)</th>
+                                    <th>HÌNH ẢNH DUYỆT (BỘ PHẬN IT)</th>
+                                    <th>GỬI LẠI PNS</th>
+                                    <th>THỜI GIAN GỬI LẠI PNS</th>
+                                    <th>HÌNH ẢNH</th>
+                                </tr>
+                            </thead>
+                            <tbody id="equipmentProposalRows">
+                                <tr><td colspan="20" class="equipment-log-empty">Đang tải phiếu đề xuất CCDC...</td></tr>
+                            </tbody>
+                        </table>
+                        <div id="equipmentProposalCards" class="equipment-log-cards" aria-label="Phiếu đề xuất CCDC"></div>
+                    </div>
+                    <div class="equipment-log-pagination" aria-label="Phân trang phiếu đề xuất CCDC">
+                        <button type="button" id="equipmentProposalPrevPageBtn" disabled>‹ Trước</button>
+                        <span id="equipmentProposalPageInfo" aria-live="polite">Trang 1 / 1</span>
+                        <button type="button" id="equipmentProposalNextPageBtn" disabled>Tiếp ›</button>
+                    </div>
+                </div>
+            </div>
+            <div id="equipmentProposalEditorModal" class="modal menu-detail-modal equipment-log-editor-modal equipment-proposal-editor-modal" role="dialog" aria-modal="true" aria-labelledby="equipmentProposalEditorTitle" aria-hidden="true">
+                <div class="modal-content menu-detail-content equipment-log-editor-content">
+                    <button type="button" class="menu-detail-close" aria-label="Đóng">&times;</button>
+                    <h2 id="equipmentProposalEditorTitle">Thêm phiếu đề xuất CCDC</h2>
+                    <button type="button" class="menu-detail-back" data-menu-parent="equipmentProposalModal">‹ Quay lại danh sách phiếu</button>
+                    <form id="equipmentProposalForm" class="equipment-log-form">
+                        <input type="hidden" name="id">
+                        <label>Đơn vị
+                            <input type="text" name="unit" maxlength="160" autocomplete="off" placeholder="Chọn đơn vị" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="equipmentProposalUnitList" required>
+                        </label>
+                        <label>Ngày gửi<input type="date" name="requestDate" required></label>
+                        <label>Người gửi / người đề xuất
+                            <input type="text" name="proposer" maxlength="180" autocomplete="off" placeholder="Chọn đơn vị trước" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="equipmentProposalProposerList" disabled required>
+                        </label>
+                        <label>Tên CCDC đề xuất<input type="text" name="itemName" maxlength="300" required></label>
+                        <label>Lí do đề xuất<input type="text" name="reason" maxlength="600"></label>
+                        <div class="realtime-image-field" data-image-field="illustrationImage" tabindex="0" role="group" aria-label="Hình ảnh minh họa">
+                            <span class="realtime-image-label">Hình ảnh minh họa</span>
+                            <input type="hidden" name="illustrationImage">
+                            <input class="realtime-image-file" type="file" accept="image/*" aria-label="Chọn hình ảnh minh họa">
+                            <span class="realtime-image-hint">Chọn ảnh hoặc bấm vào đây rồi dán ảnh (Ctrl+V)</span>
+                            <img class="realtime-image-preview" alt="Xem trước hình ảnh minh họa" hidden>
+                        </div>
+                        <label>Người nhận phiếu đề xuất<input type="text" name="recipient" maxlength="160"></label>
+                        <label>Thời gian nhận<input type="date" name="timeReceived"></label>
+                        <label>Người duyệt đề xuất (bộ phận IT)<input type="text" name="approver" maxlength="180"></label>
+                        <label>Thời gian duyệt (bộ phận IT)<input type="date" name="approvalTime"></label>
+                        <div class="realtime-image-field" data-image-field="approvalImage" tabindex="0" role="group" aria-label="Hình ảnh duyệt">
+                            <span class="realtime-image-label">Hình ảnh duyệt (bộ phận IT)</span>
+                            <input type="hidden" name="approvalImage">
+                            <input class="realtime-image-file" type="file" accept="image/*" aria-label="Chọn hình ảnh duyệt">
+                            <span class="realtime-image-hint">Chọn ảnh hoặc bấm vào đây rồi dán ảnh (Ctrl+V)</span>
+                            <img class="realtime-image-preview" alt="Xem trước hình ảnh duyệt" hidden>
+                        </div>
+                        <label>Gửi lại PNS
+                            <select name="resendToPns">
+                                <option value="">Chưa cập nhật</option>
+                                <option value="CHƯA GỬI">CHƯA GỬI</option>
+                                <option value="ĐANG GỬI">ĐANG GỬI</option>
+                                <option value="ĐÃ GỬI">ĐÃ GỬI</option>
+                            </select>
+                        </label>
+                        <label>Thời gian gửi lại PNS<input type="date" name="resendTime"></label>
+                        <div class="realtime-image-field" data-image-field="resendImage" tabindex="0" role="group" aria-label="Hình ảnh gửi lại PNS">
+                            <span class="realtime-image-label">Hình ảnh gửi lại PNS</span>
+                            <input type="hidden" name="resendImage">
+                            <input class="realtime-image-file" type="file" accept="image/*" aria-label="Chọn hình ảnh gửi lại PNS">
+                            <span class="realtime-image-hint">Chọn ảnh hoặc bấm vào đây rồi dán ảnh (Ctrl+V)</span>
+                            <img class="realtime-image-preview" alt="Xem trước hình ảnh gửi lại PNS" hidden>
+                        </div>
+                        <label>Thời gian nhận CCDC<input type="date" name="equipmentReceivedTime"></label>
+                        <div class="realtime-image-field" data-image-field="equipmentImage" tabindex="0" role="group" aria-label="Hình ảnh CCDC">
+                            <span class="realtime-image-label">Hình ảnh CCDC</span>
+                            <input type="hidden" name="equipmentImage">
+                            <input class="realtime-image-file" type="file" accept="image/*" aria-label="Chọn hình ảnh CCDC">
+                            <span class="realtime-image-hint">Chọn ảnh hoặc bấm vào đây rồi dán ảnh (Ctrl+V)</span>
+                            <img class="realtime-image-preview" alt="Xem trước hình ảnh CCDC" hidden>
+                        </div>
+                        <label>Trạng thái
+                            <select name="status">
+                                <option value="">Chưa cập nhật</option>
+                                <option value="ĐÃ NHẬN CCDC">ĐÃ NHẬN CCDC</option>
+                                <option value="ĐÃ CHUYỂN CHO CH/PB">ĐÃ CHUYỂN CHO CH/PB</option>
+                                <option value="ĐÃ HỦY ĐỀ XUẤT">ĐÃ HỦY ĐỀ XUẤT</option>
+                            </select>
+                        </label>
+                        <label>Ghi chú<input type="text" name="note" maxlength="1000"></label>
+                        <div class="equipment-log-form-actions">
+                            <button type="button" id="equipmentProposalCancelBtn" class="btn-edit">Hủy</button>
+                            <button type="submit" id="equipmentProposalSaveBtn" class="btn-add">Lưu phiếu đề xuất</button>
+                        </div>
+                    </form>
+                </div>
+            cd D:\06_CODE\IT\To-Do-List
+            firebase login
+            firebase deploy --only database --project to-do-list-9fdd5            </div>
             <div id="nbItScheduleModal" class="modal menu-detail-modal nb-it-schedule-modal" role="dialog" aria-modal="true" aria-labelledby="nbItScheduleTitle" aria-hidden="true">
                 <div class="modal-content nb-it-schedule-content">
                     <button type="button" class="menu-detail-close" aria-label="Đóng">&times;</button>

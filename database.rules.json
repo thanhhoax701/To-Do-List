@@ -38,6 +38,10 @@
       ".read": true,
       ".write": true
     },
+    "equipmentSupplyProposals": {
+      ".read": true,
+      ".write": true
+    },
     "taskExportTemplates": {
       ".read": true,
       ".write": true

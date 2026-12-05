@@ -7129,6 +7129,10 @@ html.equipment-log-open body {
     font-size: 12px;
 }
 
+.equipment-proposal-table {
+    min-width: 1900px;
+}
+
 .equipment-log-table th,
 .equipment-log-table td {
     padding: 4px;
@@ -7195,14 +7199,23 @@ html.equipment-log-open body {
     object-fit: cover;
 }
 
-.equipment-log-table tbody td:nth-child(7),
-.equipment-log-table tbody td:nth-child(13) {
+.equipment-log-table:not(.equipment-proposal-table) tbody td:nth-child(7),
+.equipment-log-table:not(.equipment-proposal-table) tbody td:nth-child(13) {
     padding: 4px 2px;
     text-align: center;
 }
 
-.equipment-log-table tbody td:nth-child(6),
-.equipment-log-table tbody td:nth-child(12) {
+.equipment-log-table:not(.equipment-proposal-table) tbody td:nth-child(6),
+.equipment-log-table:not(.equipment-proposal-table) tbody td:nth-child(12) {
+    text-align: center;
+}
+
+.equipment-proposal-table tbody td:first-child,
+.equipment-proposal-table tbody td:nth-child(7),
+.equipment-proposal-table tbody td:nth-child(12),
+.equipment-proposal-table tbody td:nth-child(15),
+.equipment-proposal-table tbody td:nth-child(17),
+.equipment-proposal-table tbody td:last-child {
     text-align: center;
 }
 
@@ -7293,6 +7306,13 @@ html.equipment-log-open body {
     color: #555b61;
 }
 
+.equipment-proposal-state {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+    line-height: 1.2;
+}
+
 .equipment-log-row-actions {
     display: flex;
     justify-content: center;
@@ -7348,7 +7368,7 @@ html.equipment-log-open body {
     font-weight: 650;
 }
 
-.equipment-log-image-field {
+.realtime-image-field {
     display: flex;
     min-width: 0;
     flex-direction: column;
@@ -7363,24 +7383,24 @@ html.equipment-log-open body {
     font-weight: 650;
 }
 
-.equipment-log-image-field:focus {
+.realtime-image-field:focus {
     outline: 2px solid #6b9fce;
     outline-offset: 2px;
 }
 
-.equipment-log-image-file {
+.realtime-image-file {
     max-width: 100%;
     font: inherit;
     font-weight: 400;
 }
 
-.equipment-log-image-hint {
+.realtime-image-hint {
     color: #64748b;
     font-size: 11px;
     font-weight: 400;
 }
 
-.equipment-log-image-preview {
+.realtime-image-preview {
     width: auto;
     max-width: 140px;
     height: auto;

@@ -2547,6 +2547,14 @@ document.addEventListener('DOMContentLoaded', function () {
         document.querySelector('#equipmentLogForm [name="recipientName"]'),
         'equipmentRecipientName'
     );
+    setupEmployeeAutocomplete(
+        document.querySelector('#equipmentProposalForm [name="unit"]'),
+        'equipmentProposalUnit'
+    );
+    setupEmployeeAutocomplete(
+        document.querySelector('#equipmentProposalForm [name="proposer"]'),
+        'equipmentProposalProposer'
+    );
 
     // ========== SEARCH EVENT LISTENERS ==========
     if (searchPeriod) {
@@ -5531,6 +5539,7 @@ let employeeAssigneeOptions = [];
 let employeeUnitOptions = [];
 let selectedTaskRequesterUnit = '';
 let selectedEquipmentRecipientUnit = '';
+let selectedEquipmentProposalUnit = '';
 let originalTaskRequesterValue = '';
 const scheduleUnitExcludedOptions = new Set([
     'ban hang',
@@ -5763,10 +5772,12 @@ function renderEmployeeAutocomplete() {
     if (!activeEmployeeAutocomplete) return;
     const { input, popup, type } = activeEmployeeAutocomplete;
     const isUnitField = type === 'unit' || type === 'scheduleUnit' ||
-        type === 'employeeDirectoryUnit' || type === 'equipmentRecipientUnit';
+        type === 'employeeDirectoryUnit' || type === 'equipmentRecipientUnit' ||
+        type === 'equipmentProposalUnit';
     const isEmployeeDirectoryUnit = type === 'employeeDirectoryUnit';
     const isScheduleAssignee = type === 'scheduleAssignee';
     const isEquipmentRecipientName = type === 'equipmentRecipientName';
+    const isEquipmentProposalProposer = type === 'equipmentProposalProposer';
     const isMultiPersonField = type === 'requester' || type === 'assignee' || isScheduleAssignee;
     const queryValue = isMultiPersonField ? input.value.split(',').pop().trim() : input.value;
     const query = isEmployeeDirectoryUnit && input.value === employeeSelectedUnit
@@ -5786,6 +5797,12 @@ function renderEmployeeAutocomplete() {
             normalizeEmployeeText(item.location) === normalizeEmployeeText(selectedEquipmentRecipientUnit)
         )
         : [];
+    const proposalProposersInSelectedUnit = isEquipmentProposalProposer && selectedEquipmentProposalUnit
+        ? employeeRequesterOptions.filter(item =>
+            normalizeEmployeeText(item.location) === normalizeEmployeeText(selectedEquipmentProposalUnit) ||
+            normalizeEmployeeText(item.department) === normalizeEmployeeText(selectedEquipmentProposalUnit)
+        )
+        : [];
     let source;
     if (isUnitField) {
         source = employeeUnitOptions.filter(item =>
@@ -5797,6 +5814,8 @@ function renderEmployeeAutocomplete() {
         source = employeeAssigneeOptions;
     } else if (isEquipmentRecipientName) {
         source = equipmentRecipientsInSelectedUnit;
+    } else if (isEquipmentProposalProposer) {
+        source = proposalProposersInSelectedUnit;
     } else if (type === 'requester' && requestersInSelectedUnit.length) {
         source = requestersInSelectedUnit;
     } else {
@@ -5819,6 +5838,8 @@ function renderEmployeeAutocomplete() {
             ? 'Đã chọn tối đa 5 người'
             : isEquipmentRecipientName && !selectedEquipmentRecipientUnit
                 ? 'Chọn đơn vị nhận trước'
+            : isEquipmentProposalProposer && !selectedEquipmentProposalUnit
+                ? 'Chọn đơn vị trước'
             : query ? 'Không tìm thấy kết quả phù hợp' : 'Chưa có dữ liệu gợi ý';
         popup.appendChild(empty);
         positionEmployeeAutocomplete();
@@ -5902,6 +5923,13 @@ function renderEmployeeAutocomplete() {
                 recipientNameInput.value = '';
                 recipientNameInput.disabled = false;
                 recipientNameInput.placeholder = 'Chọn người nhận';
+            } else if (type === 'equipmentProposalUnit') {
+                selectedEquipmentProposalUnit = item.value;
+                input.value = item.value;
+                const proposerInput = document.querySelector('#equipmentProposalForm [name="proposer"]');
+                proposerInput.value = '';
+                proposerInput.disabled = false;
+                proposerInput.placeholder = 'Chọn người đề xuất';
             } else {
                 input.value = item.value;
             }
@@ -5932,7 +5960,9 @@ async function openEmployeeAutocomplete(input, type) {
         scheduleAssignee: 'scheduleAssigneeEmployeeList',
         equipmentSender: 'equipmentSenderEmployeeList',
         equipmentRecipientUnit: 'equipmentRecipientUnitList',
-        equipmentRecipientName: 'equipmentRecipientNameList'
+        equipmentRecipientName: 'equipmentRecipientNameList',
+        equipmentProposalUnit: 'equipmentProposalUnitList',
+        equipmentProposalProposer: 'equipmentProposalProposerList'
     };
     popup.id = popupIds[type];
     popup.setAttribute('role', 'listbox');
@@ -9854,7 +9884,7 @@ function appendEquipmentLogCardField(container, field, record) {
     const value = document.createElement('dd');
     const fieldValue = String(record[field] || '');
     if (field === 'senderImage' || field === 'recipientImage') {
-        const imageLink = createEquipmentLogImageLink(fieldValue, 'equipment-log-card-image');
+        const imageLink = createImageLink(fieldValue, 'equipment-log-card-image');
         if (imageLink) value.appendChild(imageLink);
         else value.textContent = '—';
     } else {
@@ -9933,7 +9963,7 @@ function appendEquipmentLogCard(container, record) {
 }
 
 const equipmentLogForm = document.getElementById('equipmentLogForm');
-const equipmentLogImageFiles = new Map();
+const realtimeImageFiles = new Map();
 const equipmentLogImageMaxSize = 10 * 1024 * 1024;
 const equipmentSenderEquipmentInput = equipmentLogForm.elements.namedItem('senderEquipment');
 const equipmentRecipientEquipmentInput = equipmentLogForm.elements.namedItem('recipientEquipment');
@@ -9942,14 +9972,14 @@ const equipmentRecipientConditionInput = equipmentLogForm.elements.namedItem('re
 const equipmentRecipientUnitInput = equipmentLogForm.elements.namedItem('recipientUnit');
 const equipmentRecipientNameInput = equipmentLogForm.elements.namedItem('recipientName');
 
-function createEquipmentLogImageLink(value, imageClassName) {
-    if (!isEquipmentLogImageSource(value)) return null;
+function createImageLink(value, imageClassName) {
+    if (!isImageSource(value)) return null;
     try {
         const link = document.createElement('a');
         link.href = value;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
-        link.dataset.equipmentLogImageViewer = 'true';
+        link.dataset.imageViewer = 'true';
         const image = document.createElement('img');
         image.className = imageClassName;
         image.src = value;
@@ -9962,7 +9992,7 @@ function createEquipmentLogImageLink(value, imageClassName) {
     }
 }
 
-function isEquipmentLogImageSource(value) {
+function isImageSource(value) {
     if (typeof value !== 'string' || !value) return false;
     if (/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(value)) return true;
     try {
@@ -9986,8 +10016,8 @@ function closeEquipmentLogImageViewer() {
     equipmentLogImageViewerTrigger = null;
 }
 
-document.getElementById('equipmentLogTableWrap')?.addEventListener('click', event => {
-    const imageLink = event.target.closest('a[data-equipment-log-image-viewer]');
+function openEquipmentLogImageViewerFromEvent(event) {
+    const imageLink = event.target.closest('a[data-image-viewer]');
     if (!imageLink) return;
     event.preventDefault();
     equipmentLogImageViewerTrigger = imageLink;
@@ -9995,15 +10025,18 @@ document.getElementById('equipmentLogTableWrap')?.addEventListener('click', even
     equipmentLogImageViewer.classList.add('show');
     equipmentLogImageViewer.setAttribute('aria-hidden', 'false');
     equipmentLogImageViewerClose.focus();
-});
+}
+
+document.getElementById('equipmentLogTableWrap')?.addEventListener('click', openEquipmentLogImageViewerFromEvent);
+document.getElementById('equipmentProposalTableWrap')?.addEventListener('click', openEquipmentLogImageViewerFromEvent);
 equipmentLogImageViewerClose.addEventListener('click', closeEquipmentLogImageViewer);
 equipmentLogImageViewer.addEventListener('click', event => {
     if (event.target === equipmentLogImageViewer) closeEquipmentLogImageViewer();
 });
 
-function setEquipmentLogImagePreview(field, value) {
-    const container = document.querySelector(`[data-equipment-image-field="${field}"]`);
-    const preview = container?.querySelector('.equipment-log-image-preview');
+function setImagePreview(field, value) {
+    const container = document.querySelector(`[data-image-field="${field}"]`);
+    const preview = container?.querySelector('.realtime-image-preview');
     if (!container || !preview) return;
     if (container.dataset.previewObjectUrl) {
         URL.revokeObjectURL(container.dataset.previewObjectUrl);
@@ -10016,7 +10049,7 @@ function setEquipmentLogImagePreview(field, value) {
     }
     const objectUrl = value instanceof File ? URL.createObjectURL(value) : '';
     const src = objectUrl || value;
-    if (!objectUrl && !isEquipmentLogImageSource(src)) {
+    if (!objectUrl && !isImageSource(src)) {
         preview.removeAttribute('src');
         preview.hidden = true;
         return;
@@ -10028,7 +10061,7 @@ function setEquipmentLogImagePreview(field, value) {
     preview.hidden = false;
 }
 
-async function compressEquipmentLogImage(file) {
+async function compressImageForRealtimeDatabase(file) {
     const bitmap = await createImageBitmap(file);
     try {
         let width = bitmap.width;
@@ -10076,7 +10109,7 @@ async function compressEquipmentLogImage(file) {
     }
 }
 
-async function selectEquipmentLogImage(field, file) {
+async function selectRealtimeImage(field, file) {
     if (!file) return;
     if (!file.type.startsWith('image/')) {
         await showCustomAlert('Vui lòng chọn tệp hình ảnh.');
@@ -10086,18 +10119,18 @@ async function selectEquipmentLogImage(field, file) {
         await showCustomAlert('Ảnh không được vượt quá 10 MB.');
         return;
     }
-    equipmentLogImageFiles.set(field, file);
-    setEquipmentLogImagePreview(field, file);
+    realtimeImageFiles.set(field, file);
+    setImagePreview(field, file);
 }
 
-document.querySelectorAll('.equipment-log-image-field').forEach(container => {
-    const field = container.dataset.equipmentImageField;
-    const fileInput = container.querySelector('.equipment-log-image-file');
+document.querySelectorAll('.realtime-image-field').forEach(container => {
+    const field = container.dataset.imageField;
+    const fileInput = container.querySelector('.realtime-image-file');
     container.addEventListener('click', event => {
         if (event.target !== fileInput) container.focus();
     });
     fileInput.addEventListener('change', () => {
-        void selectEquipmentLogImage(field, fileInput.files[0]).catch(error => {
+        void selectRealtimeImage(field, fileInput.files[0]).catch(error => {
             console.error('Không thể chọn hình ảnh nhật ký thiết bị:', error);
             void showCustomAlert(`Không thể chọn ảnh: ${error?.message || String(error)}`);
         });
@@ -10108,7 +10141,7 @@ document.querySelectorAll('.equipment-log-image-field').forEach(container => {
         const file = imageItem?.getAsFile();
         if (!file) return;
         event.preventDefault();
-        void selectEquipmentLogImage(field, file).catch(error => {
+        void selectRealtimeImage(field, file).catch(error => {
             console.error('Không thể dán hình ảnh nhật ký thiết bị:', error);
             void showCustomAlert(`Không thể dán ảnh: ${error?.message || String(error)}`);
         });
@@ -10156,14 +10189,14 @@ function openEquipmentLogEditor(record = null, isDuplicate = false) {
     }
 
     form.reset();
-    equipmentLogImageFiles.clear();
+    realtimeImageFiles.clear();
     form.elements.namedItem('id').value = isDuplicate ? '' : (record?.id || '');
     form.elements.namedItem('date').value = record?.date || getTodayString();
     equipmentLogFields.slice(1).forEach(field => {
         form.elements.namedItem(field).value = record?.[field] || '';
     });
     ['senderImage', 'recipientImage'].forEach(field => {
-        setEquipmentLogImagePreview(field, record?.[field] || '');
+        setImagePreview(field, record?.[field] || '');
     });
     form.elements.namedItem('senderUnit').value = record?.senderUnit || 'Bộ phận IT';
     equipmentRecipientEquipmentCustomized = Boolean(
@@ -10216,7 +10249,7 @@ function appendEquipmentLogCell(row, field, record) {
     }
 
     if (field === 'senderImage' || field === 'recipientImage') {
-        const imageLink = createEquipmentLogImageLink(value, 'equipment-log-table-image');
+        const imageLink = createImageLink(value, 'equipment-log-table-image');
         if (imageLink) cell.appendChild(imageLink);
         else cell.textContent = value;
     } else if (field === 'date' || field === 'returnDate') {
@@ -10415,9 +10448,9 @@ document.getElementById('equipmentLogForm')?.addEventListener('submit', async ev
         const recordId = id || push(ref(db, 'equipmentTransferLogs')).key;
         if (!recordId) throw new Error('Không thể tạo mã nhật ký thiết bị.');
         for (const field of ['senderImage', 'recipientImage']) {
-            const file = equipmentLogImageFiles.get(field);
+            const file = realtimeImageFiles.get(field);
             if (!file) continue;
-            record[field] = await compressEquipmentLogImage(file);
+            record[field] = await compressImageForRealtimeDatabase(file);
         }
         const now = Date.now();
         if (id) {
@@ -10438,6 +10471,440 @@ document.getElementById('equipmentLogForm')?.addEventListener('submit', async ev
         console.error('Không thể lưu nhật ký thiết bị:', error);
         const errorDetails = [error?.code, error?.message || String(error)].filter(Boolean).join(' - ');
         await showCustomAlert(`Không thể lưu nhật ký: ${errorDetails}`);
+    } finally {
+        saveButton.disabled = false;
+        saveButton.textContent = saveButtonText;
+    }
+});
+
+const equipmentProposalFields = [
+    'unit',
+    'requestDate',
+    'proposer',
+    'itemName',
+    'reason',
+    'illustrationImage',
+    'recipient',
+    'timeReceived',
+    'approver',
+    'approvalTime',
+    'approvalImage',
+    'resendToPns',
+    'resendTime',
+    'resendImage',
+    'equipmentReceivedTime',
+    'equipmentImage',
+    'status',
+    'note'
+];
+const equipmentProposalImageFields = [
+    'illustrationImage',
+    'approvalImage',
+    'resendImage',
+    'equipmentImage'
+];
+const equipmentProposalDateFields = [
+    'requestDate',
+    'timeReceived',
+    'approvalTime',
+    'resendTime',
+    'equipmentReceivedTime'
+];
+const equipmentProposalFieldLabels = {
+    unit: 'Đơn vị',
+    requestDate: 'Ngày gửi',
+    proposer: 'Người gửi / người đề xuất',
+    itemName: 'Tên CCDC đề xuất',
+    reason: 'Lí do đề xuất',
+    illustrationImage: 'Hình ảnh minh họa',
+    recipient: 'Người nhận phiếu đề xuất',
+    timeReceived: 'Thời gian nhận',
+    approver: 'Người duyệt đề xuất (bộ phận IT)',
+    approvalTime: 'Thời gian duyệt (bộ phận IT)',
+    approvalImage: 'Hình ảnh duyệt (bộ phận IT)',
+    resendToPns: 'Gửi lại PNS',
+    resendTime: 'Thời gian gửi lại PNS',
+    resendImage: 'Hình ảnh gửi lại PNS',
+    equipmentReceivedTime: 'Thời gian nhận CCDC',
+    equipmentImage: 'Hình ảnh CCDC',
+    status: 'Trạng thái',
+    note: 'Ghi chú'
+};
+const equipmentProposalStatusClasses = {
+    'CHƯA GỬI': 'is-unprocessed',
+    'ĐANG GỬI': 'is-processing',
+    'ĐÃ GỬI': 'is-sent',
+    'ĐÃ NHẬN CCDC': 'is-received',
+    'ĐÃ CHUYỂN CHO CH/PB': 'is-sent',
+    'ĐÃ HỦY ĐỀ XUẤT': 'is-delayed'
+};
+const equipmentProposalPageSize = 50;
+let equipmentProposalPage = 1;
+let equipmentProposalRecords = [];
+const equipmentProposalForm = document.getElementById('equipmentProposalForm');
+const equipmentProposalUnitInput = equipmentProposalForm.elements.namedItem('unit');
+const equipmentProposalProposerInput = equipmentProposalForm.elements.namedItem('proposer');
+
+equipmentProposalUnitInput.addEventListener('input', () => {
+    if (equipmentProposalUnitInput.value === selectedEquipmentProposalUnit) return;
+    selectedEquipmentProposalUnit = '';
+    equipmentProposalProposerInput.value = '';
+    equipmentProposalProposerInput.disabled = true;
+    equipmentProposalProposerInput.placeholder = 'Chọn đơn vị trước';
+});
+
+function createEquipmentProposalActionButtons(record) {
+    const actions = document.createElement('div');
+    actions.className = 'equipment-log-row-actions';
+    [
+        ['edit', '✎', 'Sửa phiếu đề xuất CCDC', 'Sửa'],
+        ['duplicate', '⧉', 'Nhân bản phiếu đề xuất CCDC', 'Nhân bản'],
+        ['delete', '🗑', 'Xóa phiếu đề xuất CCDC', 'Xóa']
+    ].forEach(([action, icon, label, title]) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.equipmentProposalAction = action;
+        button.dataset.equipmentProposalId = record.id;
+        button.textContent = icon;
+        button.setAttribute('aria-label', label);
+        button.title = title;
+        actions.appendChild(button);
+    });
+    return actions;
+}
+
+function appendEquipmentProposalValue(container, field, record, isCard = false) {
+    const value = String(record[field] || '');
+    if (equipmentProposalImageFields.includes(field)) {
+        const imageLink = createImageLink(
+            value,
+            isCard ? 'equipment-log-card-image' : 'equipment-log-table-image'
+        );
+        if (imageLink) container.appendChild(imageLink);
+        else container.textContent = '—';
+        return;
+    }
+    if (equipmentProposalDateFields.includes(field)) {
+        container.textContent = value ? formatDisplayDate(value) : '—';
+        return;
+    }
+    if (field === 'status' || field === 'resendToPns') {
+        if (!value) {
+            container.textContent = '—';
+            return;
+        }
+        const status = document.createElement('span');
+        status.className = 'equipment-log-status equipment-proposal-state';
+        const statusClass = equipmentProposalStatusClasses[value];
+        if (statusClass) status.classList.add(statusClass);
+        status.textContent = value;
+        container.appendChild(status);
+        return;
+    }
+    container.textContent = value || '—';
+}
+
+function appendEquipmentProposalCardField(container, field, record) {
+    const item = document.createElement('div');
+    item.className = 'equipment-log-card-detail';
+    const label = document.createElement('dt');
+    label.textContent = equipmentProposalFieldLabels[field];
+    const value = document.createElement('dd');
+    appendEquipmentProposalValue(value, field, record, true);
+    item.append(label, value);
+    container.appendChild(item);
+}
+
+function appendEquipmentProposalCard(container, record, number) {
+    const card = document.createElement('article');
+    card.className = 'equipment-log-card';
+    const heading = document.createElement('div');
+    heading.className = 'equipment-log-card-heading';
+    const date = document.createElement('span');
+    date.className = 'equipment-log-card-date';
+    date.textContent = `${number}. ${record.requestDate ? formatDisplayDate(record.requestDate) : '—'}`;
+    heading.appendChild(date);
+    if (record.status) {
+        const status = document.createElement('span');
+        status.className = 'equipment-log-status equipment-proposal-state';
+        const statusClass = equipmentProposalStatusClasses[record.status];
+        if (statusClass) status.classList.add(statusClass);
+        status.textContent = record.status;
+        heading.appendChild(status);
+    }
+
+    const title = document.createElement('h3');
+    title.className = 'equipment-log-card-title';
+    title.textContent = record.itemName || 'Phiếu đề xuất CCDC';
+    const primaryFields = document.createElement('div');
+    ['unit', 'proposer', 'recipient'].forEach(field => {
+        const item = document.createElement('div');
+        item.className = 'equipment-log-card-field';
+        const label = document.createElement('span');
+        label.className = 'equipment-log-card-field-label';
+        label.textContent = equipmentProposalFieldLabels[field];
+        const value = document.createElement('span');
+        value.className = 'equipment-log-card-field-value';
+        value.textContent = record[field] || '—';
+        item.append(label, value);
+        primaryFields.appendChild(item);
+    });
+
+    const details = document.createElement('details');
+    details.className = 'equipment-log-card-details';
+    const summary = document.createElement('summary');
+    summary.textContent = 'Xem thêm thông tin';
+    const detailList = document.createElement('dl');
+    detailList.className = 'equipment-log-card-detail-list';
+    equipmentProposalFields.forEach(field => {
+        if (['unit', 'requestDate', 'proposer', 'recipient', 'itemName', 'status'].includes(field)) return;
+        appendEquipmentProposalCardField(detailList, field, record);
+    });
+    details.append(summary, detailList);
+
+    const actions = createEquipmentProposalActionButtons(record);
+    actions.classList.add('equipment-log-card-actions');
+    card.append(heading, title, primaryFields, details, actions);
+    container.appendChild(card);
+}
+
+function appendEquipmentProposalCell(row, field, record) {
+    const cell = document.createElement('td');
+    appendEquipmentProposalValue(cell, field, record);
+    row.appendChild(cell);
+}
+
+function renderEquipmentProposalPage() {
+    const rows = document.getElementById('equipmentProposalRows');
+    const cards = document.getElementById('equipmentProposalCards');
+    const count = document.getElementById('equipmentProposalCount');
+    const pageInfo = document.getElementById('equipmentProposalPageInfo');
+    const previousButton = document.getElementById('equipmentProposalPrevPageBtn');
+    const nextButton = document.getElementById('equipmentProposalNextPageBtn');
+    if (!rows || !count) return;
+
+    const pageCount = Math.max(1, Math.ceil(equipmentProposalRecords.length / equipmentProposalPageSize));
+    equipmentProposalPage = Math.min(Math.max(1, equipmentProposalPage), pageCount);
+    count.textContent = `${equipmentProposalRecords.length} phiếu đề xuất`;
+    if (pageInfo) pageInfo.textContent = `Trang ${equipmentProposalPage} / ${pageCount}`;
+    if (previousButton) previousButton.disabled = equipmentProposalPage <= 1;
+    if (nextButton) nextButton.disabled = equipmentProposalPage >= pageCount;
+    rows.replaceChildren();
+    cards?.replaceChildren();
+
+    if (!equipmentProposalRecords.length) {
+        const emptyRow = document.createElement('tr');
+        const emptyCell = document.createElement('td');
+        emptyCell.colSpan = equipmentProposalFields.length + 2;
+        emptyCell.className = 'equipment-log-empty';
+        emptyCell.textContent = 'Chưa có phiếu đề xuất CCDC.';
+        emptyRow.appendChild(emptyCell);
+        rows.appendChild(emptyRow);
+        if (cards) {
+            const emptyMessage = document.createElement('p');
+            emptyMessage.className = 'equipment-log-card-empty';
+            emptyMessage.textContent = 'Chưa có phiếu đề xuất CCDC.';
+            cards.appendChild(emptyMessage);
+        }
+        return;
+    }
+
+    const pageStart = (equipmentProposalPage - 1) * equipmentProposalPageSize;
+    equipmentProposalRecords.slice(pageStart, pageStart + equipmentProposalPageSize).forEach((record, offset) => {
+        const row = document.createElement('tr');
+        const number = document.createElement('td');
+        number.textContent = String(pageStart + offset + 1);
+        row.appendChild(number);
+        equipmentProposalFields.forEach(field => appendEquipmentProposalCell(row, field, record));
+        const actionsCell = document.createElement('td');
+        actionsCell.appendChild(createEquipmentProposalActionButtons(record));
+        row.appendChild(actionsCell);
+        rows.appendChild(row);
+        if (cards) appendEquipmentProposalCard(cards, record, pageStart + offset + 1);
+    });
+}
+
+async function loadEquipmentProposalRecords() {
+    const rows = document.getElementById('equipmentProposalRows');
+    const count = document.getElementById('equipmentProposalCount');
+    if (!rows || !count || !isAdmin()) return;
+    rows.replaceChildren();
+    document.getElementById('equipmentProposalCards')?.replaceChildren();
+    count.textContent = 'Đang tải phiếu đề xuất...';
+    try {
+        const snapshot = await get(ref(db, 'equipmentSupplyProposals'));
+        const records = [];
+        if (snapshot.exists()) {
+            snapshot.forEach(child => {
+                const value = child.val();
+                if (value && typeof value === 'object') records.push({ id: child.key, ...value });
+            });
+        }
+        records.sort((first, second) =>
+            String(second.requestDate || '').localeCompare(String(first.requestDate || '')) ||
+            String(first.id).localeCompare(String(second.id))
+        );
+        equipmentProposalRecords = records;
+        renderEquipmentProposalPage();
+    } catch (error) {
+        console.error('Không thể tải phiếu đề xuất CCDC:', error);
+        count.textContent = 'Không thể tải phiếu đề xuất CCDC.';
+        const errorRow = document.createElement('tr');
+        const errorCell = document.createElement('td');
+        errorCell.colSpan = equipmentProposalFields.length + 2;
+        errorCell.className = 'equipment-log-empty';
+        errorCell.textContent = 'Tải phiếu đề xuất thất bại. Vui lòng đóng và mở lại mục này.';
+        errorRow.appendChild(errorCell);
+        rows.appendChild(errorRow);
+        await showCustomAlert(`Không thể tải phiếu đề xuất CCDC: ${error?.message || String(error)}`);
+    }
+}
+
+function openEquipmentProposalEditor(record = null, isDuplicate = false) {
+    if (!isAdmin()) return;
+    const form = equipmentProposalForm;
+    const editorModal = document.getElementById('equipmentProposalEditorModal');
+    const parentModal = document.getElementById('equipmentProposalModal');
+    form.reset();
+    realtimeImageFiles.clear();
+    form.elements.namedItem('id').value = isDuplicate ? '' : (record?.id || '');
+    form.elements.namedItem('requestDate').value = record?.requestDate || getTodayString();
+    equipmentProposalFields.forEach(field => {
+        const input = form.elements.namedItem(field);
+        if (field === 'requestDate') return;
+        if (field === 'recipient') input.value = record?.recipient || 'Phòng IT';
+        else if (field === 'approver') {
+            input.value = record?.approver ||
+                'NGUYỄN TIẾN HẢI - VP Công ty - Phó phòng Kinh doanh & Marketing - Phụ trách CNTT';
+        }
+        else input.value = record?.[field] || '';
+    });
+    equipmentProposalImageFields.forEach(field => setImagePreview(field, record?.[field] || ''));
+    selectedEquipmentProposalUnit = record?.unit || '';
+    equipmentProposalProposerInput.disabled = !selectedEquipmentProposalUnit;
+    equipmentProposalProposerInput.placeholder = selectedEquipmentProposalUnit
+        ? 'Chọn người đề xuất'
+        : 'Chọn đơn vị trước';
+    document.getElementById('equipmentProposalEditorTitle').textContent = isDuplicate
+        ? 'Nhân bản phiếu đề xuất CCDC'
+        : record
+            ? 'Sửa phiếu đề xuất CCDC'
+            : 'Thêm phiếu đề xuất CCDC';
+    closeMenuDetailModal(parentModal, false);
+    editorModal.classList.add('show');
+    editorModal.setAttribute('aria-hidden', 'false');
+    syncEquipmentLogScrollLock();
+    equipmentProposalUnitInput.focus();
+}
+
+function returnToEquipmentProposalList() {
+    const editorModal = document.getElementById('equipmentProposalEditorModal');
+    const parentModal = document.getElementById('equipmentProposalModal');
+    closeMenuDetailModal(editorModal, false);
+    parentModal.classList.add('show');
+    parentModal.setAttribute('aria-hidden', 'false');
+    syncEquipmentLogScrollLock();
+    document.getElementById('equipmentProposalAddBtn')?.focus();
+}
+
+document.getElementById('equipmentProposalPrevPageBtn')?.addEventListener('click', () => {
+    if (equipmentProposalPage <= 1) return;
+    equipmentProposalPage -= 1;
+    renderEquipmentProposalPage();
+});
+document.getElementById('equipmentProposalNextPageBtn')?.addEventListener('click', () => {
+    const pageCount = Math.ceil(equipmentProposalRecords.length / equipmentProposalPageSize);
+    if (equipmentProposalPage >= pageCount) return;
+    equipmentProposalPage += 1;
+    renderEquipmentProposalPage();
+});
+document.getElementById('equipmentProposalAddBtn')?.addEventListener('click', () => openEquipmentProposalEditor());
+document.getElementById('equipmentProposalCancelBtn')?.addEventListener('click', returnToEquipmentProposalList);
+
+document.getElementById('equipmentProposalTableWrap')?.addEventListener('click', async event => {
+    const button = event.target.closest('button[data-equipment-proposal-action]');
+    if (!button || !isAdmin()) return;
+    const recordId = button.dataset.equipmentProposalId;
+    if (button.dataset.equipmentProposalAction === 'edit' ||
+        button.dataset.equipmentProposalAction === 'duplicate') {
+        try {
+            const snapshot = await get(ref(db, `equipmentSupplyProposals/${recordId}`));
+            if (!snapshot.exists()) {
+                await showCustomAlert('Phiếu đề xuất này không còn tồn tại. Vui lòng tải lại danh sách.');
+                await loadEquipmentProposalRecords();
+                return;
+            }
+            const record = { id: recordId, ...snapshot.val() };
+            openEquipmentProposalEditor(
+                record,
+                button.dataset.equipmentProposalAction === 'duplicate'
+            );
+        } catch (error) {
+            console.error('Không thể mở phiếu đề xuất CCDC:', error);
+            await showCustomAlert(`Không thể mở phiếu đề xuất: ${error?.message || String(error)}`);
+            await loadEquipmentProposalRecords();
+        }
+        return;
+    }
+    if (!await showCustomConfirm('Bạn có chắc muốn xóa phiếu đề xuất CCDC này?')) return;
+    try {
+        await remove(ref(db, `equipmentSupplyProposals/${recordId}`));
+        await loadEquipmentProposalRecords();
+    } catch (error) {
+        console.error('Không thể xóa phiếu đề xuất CCDC:', error);
+        await showCustomAlert(`Không thể xóa phiếu đề xuất: ${error?.message || String(error)}`);
+    }
+});
+
+equipmentProposalForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!isAdmin()) {
+        await showCustomAlert('Bạn không có quyền cập nhật phiếu đề xuất CCDC.');
+        return;
+    }
+    const id = equipmentProposalForm.elements.namedItem('id').value;
+    const record = {};
+    equipmentProposalFields.forEach(field => {
+        record[field] = String(equipmentProposalForm.elements.namedItem(field).value || '').trim();
+    });
+    const hasInvalidDate = equipmentProposalDateFields.some(field =>
+        record[field] && !isValidYmd(record[field])
+    );
+    if (hasInvalidDate || !record.requestDate || !record.unit || !record.proposer || !record.itemName) {
+        await showCustomAlert('Vui lòng nhập đơn vị, ngày gửi hợp lệ, người đề xuất và tên CCDC.');
+        return;
+    }
+
+    const saveButton = document.getElementById('equipmentProposalSaveBtn');
+    const saveButtonText = saveButton.textContent;
+    saveButton.disabled = true;
+    saveButton.textContent = 'Đang nén ảnh và lưu...';
+    try {
+        const recordId = id || push(ref(db, 'equipmentSupplyProposals')).key;
+        if (!recordId) throw new Error('Không thể tạo mã phiếu đề xuất.');
+        for (const field of equipmentProposalImageFields) {
+            const file = realtimeImageFiles.get(field);
+            if (file) record[field] = await compressImageForRealtimeDatabase(file);
+        }
+        const now = Date.now();
+        if (id) {
+            await update(ref(db, `equipmentSupplyProposals/${recordId}`), {
+                ...record,
+                updatedAt: now
+            });
+        } else {
+            await set(ref(db, `equipmentSupplyProposals/${recordId}`), {
+                ...record,
+                createdAt: now,
+                updatedAt: now
+            });
+        }
+        returnToEquipmentProposalList();
+        await loadEquipmentProposalRecords();
+    } catch (error) {
+        console.error('Không thể lưu phiếu đề xuất CCDC:', error);
+        const errorDetails = [error?.code, error?.message || String(error)].filter(Boolean).join(' - ');
+        await showCustomAlert(`Không thể lưu phiếu đề xuất: ${errorDetails}`);
     } finally {
         saveButton.disabled = false;
         saveButton.textContent = saveButtonText;
@@ -10466,7 +10933,14 @@ function closeMenuDetailModal(menuModal, restoreFocus = true) {
 function syncEquipmentLogScrollLock() {
     const equipmentLogModal = document.getElementById('equipmentLogModal');
     const equipmentLogEditorModal = document.getElementById('equipmentLogEditorModal');
-    const isOpen = [equipmentLogModal, equipmentLogEditorModal]
+    const equipmentProposalModal = document.getElementById('equipmentProposalModal');
+    const equipmentProposalEditorModal = document.getElementById('equipmentProposalEditorModal');
+    const isOpen = [
+        equipmentLogModal,
+        equipmentLogEditorModal,
+        equipmentProposalModal,
+        equipmentProposalEditorModal
+    ]
         .some(modal => modal?.classList.contains('show'));
     document.documentElement.classList.toggle('equipment-log-open', isOpen);
 }
@@ -10518,6 +10992,7 @@ document.querySelectorAll('.menu-category-btn[data-menu-modal]').forEach(button 
         if (menuModal.id === 'employeesModal') loadEmployees();
         if (menuModal.id === 'taskTemplateModal') refreshTaskTemplateStatus();
         if (menuModal.id === 'equipmentLogModal') loadEquipmentLog();
+        if (menuModal.id === 'equipmentProposalModal') loadEquipmentProposalRecords();
     });
 });
 
