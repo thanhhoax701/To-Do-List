@@ -2555,6 +2555,10 @@ document.addEventListener('DOMContentLoaded', function () {
         document.querySelector('#equipmentProposalForm [name="proposer"]'),
         'equipmentProposalProposer'
     );
+    setupEmployeeAutocomplete(
+        document.querySelector('#equipmentProposalForm [name="recipient"]'),
+        'equipmentProposalRecipient'
+    );
 
     // ========== SEARCH EVENT LISTENERS ==========
     if (searchPeriod) {
@@ -5778,6 +5782,7 @@ function renderEmployeeAutocomplete() {
     const isScheduleAssignee = type === 'scheduleAssignee';
     const isEquipmentRecipientName = type === 'equipmentRecipientName';
     const isEquipmentProposalProposer = type === 'equipmentProposalProposer';
+    const isEquipmentProposalRecipient = type === 'equipmentProposalRecipient';
     const isMultiPersonField = type === 'requester' || type === 'assignee' || isScheduleAssignee;
     const queryValue = isMultiPersonField ? input.value.split(',').pop().trim() : input.value;
     const query = isEmployeeDirectoryUnit && input.value === employeeSelectedUnit
@@ -5816,6 +5821,8 @@ function renderEmployeeAutocomplete() {
         source = equipmentRecipientsInSelectedUnit;
     } else if (isEquipmentProposalProposer) {
         source = proposalProposersInSelectedUnit;
+    } else if (isEquipmentProposalRecipient) {
+        source = employeeAssigneeOptions;
     } else if (type === 'requester' && requestersInSelectedUnit.length) {
         source = requestersInSelectedUnit;
     } else {
@@ -5840,6 +5847,10 @@ function renderEmployeeAutocomplete() {
                 ? 'Chọn đơn vị nhận trước'
             : isEquipmentProposalProposer && !selectedEquipmentProposalUnit
                 ? 'Chọn đơn vị trước'
+            : isEquipmentProposalRecipient
+                ? query
+                    ? 'Không tìm thấy thành viên IT phù hợp'
+                    : 'Chưa có thành viên IT trong danh sách nhân viên'
             : query ? 'Không tìm thấy kết quả phù hợp' : 'Chưa có dữ liệu gợi ý';
         popup.appendChild(empty);
         positionEmployeeAutocomplete();
@@ -5962,7 +5973,8 @@ async function openEmployeeAutocomplete(input, type) {
         equipmentRecipientUnit: 'equipmentRecipientUnitList',
         equipmentRecipientName: 'equipmentRecipientNameList',
         equipmentProposalUnit: 'equipmentProposalUnitList',
-        equipmentProposalProposer: 'equipmentProposalProposerList'
+        equipmentProposalProposer: 'equipmentProposalProposerList',
+        equipmentProposalRecipient: 'equipmentProposalRecipientList'
     };
     popup.id = popupIds[type];
     popup.setAttribute('role', 'listbox');
@@ -10335,7 +10347,7 @@ async function loadEquipmentLog() {
             });
         }
         records.sort((first, second) =>
-            String(first.date || '').localeCompare(String(second.date || '')) ||
+            String(second.date || '').localeCompare(String(first.date || '')) ||
             String(first.id).localeCompare(String(second.id))
         );
         equipmentLogRecords = records;
@@ -10373,6 +10385,117 @@ document.getElementById('equipmentLogNextPageBtn')?.addEventListener('click', ()
     if (equipmentLogPage >= pageCount) return;
     equipmentLogPage += 1;
     renderEquipmentLogPage();
+});
+
+const equipmentLogImportButton = document.getElementById('equipmentLogImportBtn');
+const equipmentLogImportFile = document.getElementById('equipmentLogImportFile');
+equipmentLogImportButton?.addEventListener('click', async () => {
+    if (!isAdmin()) {
+        await showCustomAlert('Bạn không có quyền nhập nhật ký thiết bị.');
+        return;
+    }
+    equipmentLogImportFile?.click();
+});
+equipmentLogImportFile?.addEventListener('change', async () => {
+    const file = equipmentLogImportFile.files?.[0];
+    if (!file) return;
+    if (!isAdmin()) {
+        equipmentLogImportFile.value = '';
+        await showCustomAlert('Bạn không có quyền nhập nhật ký thiết bị.');
+        return;
+    }
+
+    equipmentLogImportButton.disabled = true;
+    equipmentLogImportButton.textContent = 'Đang đọc Excel...';
+    try {
+        if (!/\.(xlsx|xls)$/i.test(file.name)) {
+            throw new Error('Vui lòng chọn file Excel .xlsx hoặc .xls.');
+        }
+        if (file.size > 10 * 1024 * 1024) {
+            throw new Error('File Excel không được vượt quá 10 MB.');
+        }
+        if (typeof XLSX === 'undefined') {
+            throw new Error('Không tải được thư viện đọc Excel. Vui lòng tải lại trang.');
+        }
+        const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+        const parsed = parseEquipmentLogExcel(workbook);
+        if (parsed.invalidRows.length) {
+            const details = parsed.invalidRows.slice(0, 12).join('<br>');
+            const remaining = parsed.invalidRows.length - 12;
+            throw new Error(
+                `Có ${parsed.invalidRows.length} lỗi dữ liệu nên chưa nhập dòng nào:<br>${details}` +
+                (remaining > 0 ? `<br>... và ${remaining} lỗi khác.` : '')
+            );
+        }
+        const existingSnapshot = await get(ref(db, 'equipmentTransferLogs'));
+        const existingRecords = [];
+        if (existingSnapshot.exists()) {
+            existingSnapshot.forEach(child => {
+                const record = child.val();
+                if (record && typeof record === 'object') existingRecords.push(record);
+            });
+        }
+        const importResult = filterDuplicateEquipmentLogRecords(parsed.records, existingRecords);
+        if (!importResult.records.length) {
+            await showCustomAlert(`Không có nhật ký mới để nhập. Đã bỏ qua ${importResult.skippedDuplicates} dòng trùng.`);
+            return;
+        }
+        const sample = importResult.records.slice(0, 3).map((record, index) =>
+            `${index + 1}. ${record.date ? formatDisplayDate(record.date) : '?'} — ` +
+            `${record.senderUnit} — ${record.senderName} — ${record.senderEquipment}`
+        ).map(escapeEquipmentProposalImportHtml).join('<br>');
+        const confirmed = await showCustomConfirm(
+            `File: ${escapeEquipmentProposalImportHtml(file.name)}<br>` +
+            `Sheet: ${escapeEquipmentProposalImportHtml(parsed.sheetName)}<br>` +
+            `Sẽ thêm ${importResult.records.length} nhật ký mới và bỏ qua ${importResult.skippedDuplicates} dòng trùng. ` +
+            `Dữ liệu hiện có sẽ được giữ nguyên.<br><br>` +
+            `<strong>Xem trước:</strong><br>${sample}<br><br>Bạn muốn tiếp tục nhập?`
+        );
+        if (!confirmed) return;
+
+        equipmentLogImportButton.textContent = 'Đang lưu dữ liệu...';
+        const now = Date.now();
+        const updates = {};
+        importResult.records.forEach(record => {
+            const recordId = push(ref(db, 'equipmentTransferLogs')).key;
+            if (!recordId) throw new Error('Không thể tạo mã nhật ký thiết bị.');
+            updates[`equipmentTransferLogs/${recordId}`] = {
+                ...record,
+                createdAt: now,
+                updatedAt: now
+            };
+        });
+        await update(ref(db), updates);
+        await loadEquipmentLog();
+        await showCustomAlert(
+            `Đã nhập ${importResult.records.length} nhật ký mới; bỏ qua ${importResult.skippedDuplicates} dòng trùng.`
+        );
+    } catch (error) {
+        console.error('Lỗi nhập Excel nhật ký thiết bị:', error);
+        await showCustomAlert(`Không thể nhập file Excel: ${error?.message || String(error)}`);
+    } finally {
+        equipmentLogImportFile.value = '';
+        equipmentLogImportButton.disabled = false;
+        equipmentLogImportButton.textContent = '📥 Nhập Excel';
+    }
+});
+
+document.getElementById('equipmentLogExportBtn')?.addEventListener('click', async event => {
+    await exportEquipmentWorkbook(
+        event.currentTarget,
+        equipmentLogRecords,
+        createEquipmentLogExportWorkbook,
+        'nhat_ky_thiet_bi',
+        'nhật ký thiết bị'
+    );
+});
+document.getElementById('equipmentLogDeleteAllBtn')?.addEventListener('click', async event => {
+    await deleteAllEquipmentRecords(
+        'equipmentTransferLogs',
+        'nhật ký thiết bị',
+        event.currentTarget,
+        loadEquipmentLog
+    );
 });
 
 document.getElementById('equipmentLogAddBtn')?.addEventListener('click', () => openEquipmentLogEditor());
@@ -10538,12 +10661,609 @@ const equipmentProposalStatusClasses = {
     'ĐÃ CHUYỂN CHO CH/PB': 'is-sent',
     'ĐÃ HỦY ĐỀ XUẤT': 'is-delayed'
 };
+const equipmentProposalImportFallbackColumns = {
+    unit: 1,
+    requestDate: 2,
+    proposer: 3,
+    itemName: 4,
+    reason: 5,
+    illustrationImage: 6,
+    recipient: 7,
+    timeReceived: 8,
+    approver: 9,
+    approvalTime: 10,
+    approvalImage: 11,
+    resendToPns: 12,
+    resendTime: 13,
+    resendImage: 14,
+    equipmentReceivedTime: 15,
+    equipmentImage: 16,
+    status: 17,
+    note: 18
+};
+const equipmentProposalImportHeaderAliases = {
+    unit: ['DON VI'],
+    requestDate: ['NGAY GUI'],
+    proposer: ['NGUOI GUI NGUOI DE XUAT'],
+    itemName: ['TEN CCDC DE XUAT'],
+    reason: ['LI DO DE XUAT', 'LY DO DE XUAT'],
+    illustrationImage: ['HINH ANH MINH HOA'],
+    recipient: ['NGUOI NHAN PHIEU DE XUAT'],
+    timeReceived: ['THOI GIAN NHAN', 'THOI GIAN NHAN PHIEU DE XUAT'],
+    approver: ['NGUOI DUYET DE XUAT BO PHAN IT'],
+    approvalTime: ['THOI GIAN DUYET BO PHAN IT'],
+    approvalImage: ['HINH ANH DUYET BO PHAN IT'],
+    resendToPns: ['GUI LAI PNS'],
+    resendTime: ['THOI GIAN GUI LAI PNS'],
+    resendImage: ['HINH ANH GUI LAI PNS'],
+    equipmentReceivedTime: ['THOI GIAN NHAN CCDC'],
+    equipmentImage: ['HINH ANH CCDC'],
+    status: ['TRANG THAI'],
+    note: ['GHI CHU']
+};
+const equipmentProposalImportDefaults = {
+    approver: 'NGUYỄN TIẾN HẢI - VP Công ty - Phó phòng Kinh doanh & Marketing - Phụ trách CNTT'
+};
+
+function normalizeEquipmentProposalImportHeader(value) {
+    return String(value || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[đĐ]/g, 'D')
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, ' ')
+        .trim();
+}
+
+function equipmentProposalExcelCellValue(cell, imageField = false) {
+    if (!cell) return '';
+    if (imageField && cell.l?.Target) return String(cell.l.Target).trim();
+    const value = cell.v;
+    if (value === undefined || value === null) return '';
+    if (value instanceof Date && !Number.isNaN(value.getTime())) {
+        return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
+    }
+    if (typeof value === 'object' && Array.isArray(value.richText)) {
+        return value.richText.map(part => part.text || '').join('').trim();
+    }
+    return String(value).trim();
+}
+
+function normalizeEquipmentProposalExcelDate(cell) {
+    const value = cell?.v;
+    if (value === undefined || value === null || value === '') return '';
+    if (value instanceof Date && !Number.isNaN(value.getTime())) {
+        const date = `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
+        return isValidYmd(date) ? date : null;
+    }
+    if (typeof value === 'number') {
+        const dateParts = XLSX.SSF.parse_date_code(value);
+        if (!dateParts) return null;
+        const date = `${dateParts.y}-${pad(dateParts.m)}-${pad(dateParts.d)}`;
+        return isValidYmd(date) ? date : null;
+    }
+    const text = String(value).trim();
+    if (text === '?') return '?';
+    const isoDate = text.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+    if (isoDate) {
+        const date = `${isoDate[1]}-${pad(Number(isoDate[2]))}-${pad(Number(isoDate[3]))}`;
+        return isValidYmd(date) ? date : null;
+    }
+    const dayFirstDate = text.match(/^(\d{1,2})[/. -](\d{1,2})[/. -](\d{4})/);
+    if (dayFirstDate) {
+        const date = `${dayFirstDate[3]}-${pad(Number(dayFirstDate[2]))}-${pad(Number(dayFirstDate[1]))}`;
+        return isValidYmd(date) ? date : null;
+    }
+    return null;
+}
+
+function parseEquipmentProposalExcel(workbook) {
+    const sheetName = workbook.SheetNames.find(name =>
+        normalizeEquipmentProposalImportHeader(name) === 'PHIEU DE XUAT CCDC'
+    );
+    if (!sheetName) {
+        throw new Error('Không tìm thấy sheet “PHIẾU ĐỀ XUẤT CCDC” trong file Excel.');
+    }
+    const worksheet = workbook.Sheets[sheetName];
+    if (!worksheet) throw new Error('Không thể đọc sheet phiếu đề xuất CCDC.');
+    const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '', raw: true });
+    const headerRowIndex = rows.findIndex(row => {
+        const headers = row.map(normalizeEquipmentProposalImportHeader);
+        return headers.includes('DON VI') && headers.includes('NGAY GUI');
+    });
+    if (headerRowIndex < 0) {
+        throw new Error('Không tìm thấy dòng tiêu đề ĐƠN VỊ và NGÀY GỬI trong sheet phiếu đề xuất.');
+    }
+
+    const headers = rows[headerRowIndex].map(normalizeEquipmentProposalImportHeader);
+    const columns = { ...equipmentProposalImportFallbackColumns };
+    Object.entries(equipmentProposalImportHeaderAliases).forEach(([field, aliases]) => {
+        const headerIndex = headers.findIndex(header => aliases.includes(header));
+        if (headerIndex >= 0) columns[field] = headerIndex;
+    });
+
+    const range = XLSX.utils.decode_range(worksheet['!ref'] || 'A1');
+    const records = [];
+    const invalidRows = [];
+    for (let rowIndex = Math.max(headerRowIndex + 1, 2); rowIndex <= range.e.r; rowIndex += 1) {
+        const hasData = equipmentProposalFields.some(field => {
+            const cell = worksheet[XLSX.utils.encode_cell({ r: rowIndex, c: columns[field] })];
+            return Boolean(equipmentProposalExcelCellValue(cell, equipmentProposalImageFields.includes(field)));
+        });
+        if (!hasData) continue;
+
+        const record = {};
+        equipmentProposalFields.forEach(field => {
+            const cell = worksheet[XLSX.utils.encode_cell({ r: rowIndex, c: columns[field] })];
+            if (equipmentProposalDateFields.includes(field)) {
+                record[field] = normalizeEquipmentProposalExcelDate(cell) || '';
+                if (equipmentProposalExcelCellValue(cell) && !record[field]) {
+                    invalidRows.push(`Dòng ${rowIndex + 1}: ngày “${equipmentProposalFieldLabels[field]}” không hợp lệ.`);
+                }
+                return;
+            }
+            record[field] = equipmentProposalExcelCellValue(
+                cell,
+                equipmentProposalImageFields.includes(field)
+            );
+        });
+        ['illustrationImage', 'approvalImage', 'resendImage', 'equipmentImage'].forEach(field => {
+            if (record[field] && !/^https?:\/\//i.test(record[field]) && !/^data:image\//i.test(record[field])) {
+                invalidRows.push(`Dòng ${rowIndex + 1}: “${equipmentProposalFieldLabels[field]}” phải là đường dẫn ảnh http(s).`);
+            }
+        });
+        ['unit', 'proposer', 'itemName'].forEach(field => {
+            if (!record[field]) invalidRows.push(`Dòng ${rowIndex + 1}: thiếu “${equipmentProposalFieldLabels[field]}”.`);
+        });
+        Object.entries(equipmentProposalImportDefaults).forEach(([field, defaultValue]) => {
+            if (!record[field]) record[field] = defaultValue;
+        });
+        records.push(record);
+    }
+    if (!records.length) throw new Error('Sheet không có dòng dữ liệu phiếu đề xuất để nhập.');
+    return { records, invalidRows, sheetName };
+}
+
+const equipmentLogImportFallbackColumns = {
+    date: 0,
+    senderUnit: 1,
+    senderName: 2,
+    senderEquipment: 3,
+    senderCondition: 4,
+    senderImage: 5,
+    senderStatus: 6,
+    recipientUnit: 7,
+    recipientName: 8,
+    recipientEquipment: 9,
+    recipientCondition: 10,
+    recipientImage: 11,
+    recipientStatus: 12,
+    note: 13,
+    returnTransfer: 14,
+    returnDate: 15
+};
+const equipmentLogImportHeaderAliases = {
+    date: ['NGAY', 'NGAY GUI'],
+    senderUnit: ['DON VI GUI'],
+    senderName: ['NGUOI GUI'],
+    senderEquipment: ['THIET BI GUI'],
+    senderCondition: ['TINH TRANG GUI'],
+    senderImage: ['HINH ANH GUI'],
+    senderStatus: ['TRANG THAI GUI'],
+    recipientUnit: ['DON VI NHAN'],
+    recipientName: ['NGUOI NHAN'],
+    recipientEquipment: ['THIET BI NHAN'],
+    recipientCondition: ['TINH TRANG NHAN'],
+    recipientImage: ['HINH ANH NHAN'],
+    recipientStatus: ['TRANG THAI NHAN', 'TRANG THAI'],
+    note: ['LUU Y'],
+    returnTransfer: ['CHUYEN TRA'],
+    returnDate: ['NGAY TRA']
+};
+const equipmentLogImportImageFields = ['senderImage', 'recipientImage'];
+const equipmentLogImportDateFields = ['date', 'returnDate'];
+
+function normalizeEquipmentLogExcelDate(cell) {
+    const value = cell?.v;
+    if (typeof value !== 'string') return normalizeEquipmentProposalExcelDate(cell);
+    const text = value.trim();
+    const monthFirstDate = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (!monthFirstDate || Number(monthFirstDate[1]) > 12) {
+        return normalizeEquipmentProposalExcelDate(cell);
+    }
+    const date = `${monthFirstDate[3]}-${pad(Number(monthFirstDate[1]))}-${pad(Number(monthFirstDate[2]))}`;
+    return isValidYmd(date) ? date : null;
+}
+
+function equipmentLogExcelCellHasData(cell, imageField = false) {
+    if (!cell) return false;
+    if (typeof cell.v === 'number' && cell.v === 0) return false;
+    if (cell.f && String(cell.v ?? '').trim() === '0') return false;
+    return Boolean(equipmentProposalExcelCellValue(cell, imageField));
+}
+
+function parseEquipmentLogExcel(workbook) {
+    const sheetName = workbook.SheetNames.find(name =>
+        normalizeEquipmentProposalImportHeader(name) === 'NHAT KY THIET BI'
+    );
+    if (!sheetName) {
+        throw new Error('Không tìm thấy sheet “NHẬT KÝ THIẾT BỊ” trong file Excel.');
+    }
+    const worksheet = workbook.Sheets[sheetName];
+    if (!worksheet) throw new Error('Không thể đọc sheet nhật ký thiết bị.');
+    const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '', raw: true });
+    const headerRowIndex = rows.findIndex(row => {
+        const headers = row.map(normalizeEquipmentProposalImportHeader);
+        return headers.includes('NGAY') &&
+            headers.includes('DON VI GUI') &&
+            headers.includes('NGUOI GUI');
+    });
+    if (headerRowIndex < 0) {
+        throw new Error('Không tìm thấy dòng tiêu đề NGÀY, ĐƠN VỊ GỬI và NGƯỜI GỬI trong sheet.');
+    }
+
+    const headers = rows[headerRowIndex].map(normalizeEquipmentProposalImportHeader);
+    const columns = { ...equipmentLogImportFallbackColumns };
+    Object.entries(equipmentLogImportHeaderAliases).forEach(([field, aliases]) => {
+        const headerIndex = headers.findIndex(header => aliases.includes(header));
+        if (headerIndex >= 0) columns[field] = headerIndex;
+    });
+
+    const range = XLSX.utils.decode_range(worksheet['!ref'] || 'A1');
+    const records = [];
+    const invalidRows = [];
+    for (let rowIndex = Math.max(headerRowIndex + 1, 2); rowIndex <= range.e.r; rowIndex += 1) {
+        const hasData = equipmentLogFields.some(field => {
+            const cell = worksheet[XLSX.utils.encode_cell({ r: rowIndex, c: columns[field] })];
+            return equipmentLogExcelCellHasData(
+                cell,
+                equipmentLogImportImageFields.includes(field)
+            );
+        });
+        if (!hasData) continue;
+
+        const record = {};
+        equipmentLogFields.forEach(field => {
+            const cell = worksheet[XLSX.utils.encode_cell({ r: rowIndex, c: columns[field] })];
+            if (equipmentLogImportDateFields.includes(field)) {
+                const rawDate = equipmentProposalExcelCellValue(cell);
+                record[field] = normalizeEquipmentLogExcelDate(cell) || '';
+                if (field === 'date' && !isValidYmd(record.date)) {
+                    invalidRows.push(`Dòng ${rowIndex + 1}: thiếu hoặc ngày không hợp lệ.`);
+                } else if (rawDate && !record[field]) {
+                    invalidRows.push(`Dòng ${rowIndex + 1}: ngày “${equipmentLogFieldLabels[field]}” không hợp lệ.`);
+                }
+                return;
+            }
+            record[field] = equipmentProposalExcelCellValue(
+                cell,
+                equipmentLogImportImageFields.includes(field)
+            );
+        });
+        records.push(record);
+    }
+    if (!records.length) throw new Error('Sheet không có dòng dữ liệu nhật ký thiết bị để nhập.');
+    return { records, invalidRows, sheetName };
+}
+
+function getEquipmentLogDuplicateKey(record) {
+    return JSON.stringify(equipmentLogFields.map(field => {
+        const value = String(record[field] ?? '').trim();
+        return equipmentLogImportImageFields.includes(field)
+            ? value
+            : normalizeEmployeeText(value).replace(/\s+/g, ' ');
+    }));
+}
+
+function filterDuplicateEquipmentLogRecords(records, existingRecords) {
+    const seen = new Set(existingRecords.map(getEquipmentLogDuplicateKey));
+    const uniqueRecords = [];
+    let skippedDuplicates = 0;
+    records.forEach(record => {
+        const key = getEquipmentLogDuplicateKey(record);
+        if (seen.has(key)) {
+            skippedDuplicates += 1;
+            return;
+        }
+        seen.add(key);
+        uniqueRecords.push(record);
+    });
+    return { records: uniqueRecords, skippedDuplicates };
+}
+
+function formatEquipmentExportValue(field, record, dateFields) {
+    const value = String(record[field] ?? '');
+    return dateFields.includes(field) && isValidYmd(value)
+        ? formatDisplayDate(value)
+        : value;
+}
+
+async function addEquipmentExportImage(workbook, worksheet, row, columnIndex, value, imageCache) {
+    const text = String(value || '').trim();
+    const cell = row.getCell(columnIndex + 1);
+    if (!text) {
+        cell.value = '';
+        return 0;
+    }
+    if (/^https?:\/\//i.test(text)) {
+        cell.value = { text: 'Mở ảnh', hyperlink: text };
+        cell.font = { color: { argb: 'FF0563C1' }, underline: true };
+        return 0;
+    }
+    if (!/^data:image\//i.test(text)) {
+        cell.value = text;
+        return 0;
+    }
+
+    const imageType = text.match(/^data:image\/(jpe?g|png|webp|gif);base64,/i);
+    if (!imageType) {
+        cell.value = 'Ảnh không hỗ trợ định dạng';
+        return 1;
+    }
+    let image = imageCache.get(text);
+    let imageWidth = 120;
+    let imageHeight = 90;
+    if (!image) {
+        const response = await fetch(text);
+        const bitmap = await createImageBitmap(await response.blob());
+        try {
+            const scale = Math.min(1, imageWidth / bitmap.width, imageHeight / bitmap.height);
+            imageWidth = Math.max(1, Math.round(bitmap.width * scale));
+            imageHeight = Math.max(1, Math.round(bitmap.height * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = imageWidth;
+            canvas.height = imageHeight;
+            const context = canvas.getContext('2d');
+            if (!context) throw new Error('Không thể xử lý ảnh để xuất Excel.');
+            context.drawImage(bitmap, 0, 0, imageWidth, imageHeight);
+            image = {
+                id: workbook.addImage({
+                    base64: canvas.toDataURL('image/jpeg', 0.7),
+                    extension: 'jpeg'
+                }),
+                width: imageWidth,
+                height: imageHeight
+            };
+            imageCache.set(text, image);
+        } finally {
+            bitmap.close();
+        }
+    } else {
+        imageWidth = image.width;
+        imageHeight = image.height;
+    }
+    worksheet.addImage(image.id, {
+        tl: { col: columnIndex, row: row.number - 1 },
+        ext: { width: imageWidth, height: imageHeight },
+        editAs: 'oneCell'
+    });
+    cell.value = 'Ảnh';
+    row.height = Math.max(row.height || 15, imageHeight * 0.75);
+    return 0;
+}
+
+function styleEquipmentExportWorksheet(worksheet, columnCount) {
+    worksheet.views = [{ state: 'frozen', ySplit: 2 }];
+    worksheet.autoFilter = {
+        from: { row: 2, column: 1 },
+        to: { row: Math.max(2, worksheet.rowCount), column: columnCount }
+    };
+    worksheet.eachRow({ includeEmpty: true }, (row, rowNumber) => {
+        row.eachCell({ includeEmpty: true }, cell => {
+            cell.alignment = {
+                ...cell.alignment,
+                vertical: rowNumber <= 2 ? 'middle' : 'top',
+                horizontal: rowNumber <= 2 ? 'center' : 'left',
+                wrapText: true
+            };
+            if (rowNumber <= 2) {
+                cell.font = { ...cell.font, bold: true, color: { argb: 'FF173B60' } };
+                cell.fill = {
+                    type: 'pattern',
+                    pattern: 'solid',
+                    fgColor: { argb: rowNumber === 1 ? 'FFB6D7A8' : 'FFE8F1E5' }
+                };
+            }
+        });
+    });
+    worksheet.getRow(1).height = 26;
+    worksheet.getRow(2).height = 42;
+}
+
+async function addEquipmentExportRows(workbook, worksheet, records, fields, options = {}) {
+    const {
+        dateFields = [],
+        imageFields = [],
+        sequence = false,
+        columnOffset = 0
+    } = options;
+    const imageCache = new Map();
+    let unsupportedImages = 0;
+    for (let index = 0; index < records.length; index += 1) {
+        const record = records[index];
+        const rowValues = [
+            ...(sequence ? [index + 1] : []),
+            ...fields.map(field => formatEquipmentExportValue(field, record, dateFields))
+        ];
+        const row = worksheet.addRow(rowValues);
+        row.eachCell({ includeEmpty: true }, cell => {
+            cell.alignment = { vertical: 'top', wrapText: true };
+        });
+        for (const field of imageFields) {
+            const fieldIndex = fields.indexOf(field);
+            if (fieldIndex < 0) continue;
+            unsupportedImages += await addEquipmentExportImage(
+                workbook,
+                worksheet,
+                row,
+                fieldIndex + columnOffset,
+                record[field],
+                imageCache
+            );
+        }
+    }
+    return unsupportedImages;
+}
+
+async function createEquipmentLogExportWorkbook(records) {
+    if (typeof ExcelJS === 'undefined') throw new Error('Không tải được thư viện tạo file Excel.');
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = 'To-Do List';
+    workbook.created = new Date();
+    const worksheet = workbook.addWorksheet('NHAT KY THIET BI');
+    worksheet.columns = [14, 22, 32, 28, 40, 20, 20, 22, 32, 28, 40, 20, 20, 34, 32, 16]
+        .map(width => ({ width }));
+    const groupHeaders = Array(equipmentLogFields.length).fill('');
+    groupHeaders[0] = 'NHẬT KÝ THIẾT BỊ';
+    groupHeaders[1] = 'THÔNG TIN GỬI';
+    groupHeaders[7] = 'THÔNG TIN NHẬN';
+    groupHeaders[13] = 'THÔNG TIN TRẢ';
+    worksheet.addRow(groupHeaders);
+    worksheet.mergeCells('B1:G1');
+    worksheet.mergeCells('H1:M1');
+    worksheet.mergeCells('N1:P1');
+    worksheet.addRow(equipmentLogFields.map(field => equipmentLogFieldLabels[field].toUpperCase()));
+    const unsupportedImages = await addEquipmentExportRows(
+        workbook,
+        worksheet,
+        records,
+        equipmentLogFields,
+        {
+            dateFields: equipmentLogImportDateFields,
+            imageFields: equipmentLogImportImageFields
+        }
+    );
+    styleEquipmentExportWorksheet(worksheet, equipmentLogFields.length);
+    return { workbook, unsupportedImages };
+}
+
+async function createEquipmentProposalExportWorkbook(records) {
+    if (typeof ExcelJS === 'undefined') throw new Error('Không tải được thư viện tạo file Excel.');
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = 'To-Do List';
+    workbook.created = new Date();
+    const worksheet = workbook.addWorksheet('PHIEU DE XUAT CCDC');
+    worksheet.columns = [8, 22, 14, 36, 32, 36, 22, 28, 16, 36, 16, 24, 20, 16, 24, 16, 24, 24, 40]
+        .map(width => ({ width }));
+    const groupHeaders = Array(equipmentProposalFields.length + 1).fill('');
+    groupHeaders[1] = 'THÔNG TIN ĐỀ XUẤT';
+    groupHeaders[7] = 'TIẾP NHẬN';
+    groupHeaders[9] = 'QUY TRÌNH IT';
+    groupHeaders[15] = 'KẾT QUẢ';
+    worksheet.addRow(groupHeaders);
+    worksheet.mergeCells('B1:G1');
+    worksheet.mergeCells('H1:I1');
+    worksheet.mergeCells('J1:O1');
+    worksheet.mergeCells('P1:S1');
+    worksheet.addRow(['STT', ...equipmentProposalFields.map(field =>
+        equipmentProposalFieldLabels[field].toUpperCase()
+    )]);
+    const unsupportedImages = await addEquipmentExportRows(
+        workbook,
+        worksheet,
+        records,
+        equipmentProposalFields,
+        {
+            dateFields: equipmentProposalDateFields,
+            imageFields: equipmentProposalImageFields,
+            sequence: true,
+            columnOffset: 1
+        }
+    );
+    styleEquipmentExportWorksheet(worksheet, equipmentProposalFields.length + 1);
+    return { workbook, unsupportedImages };
+}
+
+function getEquipmentExportDateSuffix() {
+    const now = new Date();
+    return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+}
+
+async function exportEquipmentWorkbook(button, records, createWorkbook, filename, label) {
+    if (!isAdmin()) {
+        await showCustomAlert('Bạn không có quyền xuất file Excel.');
+        return;
+    }
+    const originalText = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Đang xuất...';
+    try {
+        const { workbook, unsupportedImages } = await createWorkbook(records);
+        await downloadTaskWorkbook(workbook, `${filename}_${getEquipmentExportDateSuffix()}.xlsx`);
+        await showCustomAlert(
+            `Đã xuất ${records.length} ${label}.` +
+            (unsupportedImages
+                ? `<br>${unsupportedImages} ảnh có định dạng không hỗ trợ nên không được nhúng vào file.`
+                : '')
+        );
+    } catch (error) {
+        console.error(`Không thể xuất Excel ${label}:`, error);
+        const message = escapeEquipmentProposalImportHtml(error?.message || String(error));
+        await showCustomAlert(`Không thể xuất Excel: ${message}`);
+    } finally {
+        button.disabled = false;
+        button.textContent = originalText;
+    }
+}
+
+async function deleteAllEquipmentRecords(path, label, button, reloadRecords) {
+    if (!isAdmin()) {
+        await showCustomAlert('Bạn không có quyền xóa dữ liệu.');
+        return;
+    }
+    const originalText = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Đang xóa...';
+    try {
+        const snapshot = await get(ref(db, path));
+        let count = 0;
+        snapshot.forEach(() => {
+            count += 1;
+        });
+        if (!count) {
+            await showCustomAlert(`Không có ${label} nào để xóa.`);
+            return;
+        }
+        const confirmed = await showCustomConfirm(
+            `Bạn sắp xóa toàn bộ ${count} ${label}. Thao tác này không thể hoàn tác. Bạn có chắc chắn muốn tiếp tục?`
+        );
+        if (!confirmed) return;
+        await remove(ref(db, path));
+        await showCustomAlert(`Đã xóa toàn bộ ${count} ${label}.`);
+        await reloadRecords();
+    } catch (error) {
+        console.error(`Không thể xóa toàn bộ ${label}:`, error);
+        const message = escapeEquipmentProposalImportHtml(error?.message || String(error));
+        await showCustomAlert(`Không thể xóa toàn bộ dữ liệu: ${message}`);
+    } finally {
+        button.disabled = false;
+        button.textContent = originalText;
+    }
+}
+
+function escapeEquipmentProposalImportHtml(value) {
+    return String(value).replace(/[&<>"']/g, character => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    })[character]);
+}
+
 const equipmentProposalPageSize = 50;
 let equipmentProposalPage = 1;
 let equipmentProposalRecords = [];
 const equipmentProposalForm = document.getElementById('equipmentProposalForm');
 const equipmentProposalUnitInput = equipmentProposalForm.elements.namedItem('unit');
 const equipmentProposalProposerInput = equipmentProposalForm.elements.namedItem('proposer');
+
+equipmentProposalDateFields.forEach(field => {
+    const input = equipmentProposalForm.elements.namedItem(field);
+    input.addEventListener('change', () => {
+        delete input.dataset.unknownDate;
+    });
+});
 
 equipmentProposalUnitInput.addEventListener('input', () => {
     if (equipmentProposalUnitInput.value === selectedEquipmentProposalUnit) return;
@@ -10768,16 +11488,19 @@ function openEquipmentProposalEditor(record = null, isDuplicate = false) {
     form.reset();
     realtimeImageFiles.clear();
     form.elements.namedItem('id').value = isDuplicate ? '' : (record?.id || '');
-    form.elements.namedItem('requestDate').value = record?.requestDate || getTodayString();
+    form.elements.namedItem('requestDate').value = record?.requestDate || '';
     equipmentProposalFields.forEach(field => {
         const input = form.elements.namedItem(field);
         if (field === 'requestDate') return;
-        if (field === 'recipient') input.value = record?.recipient || 'Phòng IT';
-        else if (field === 'approver') {
+        if (field === 'approver') {
             input.value = record?.approver ||
                 'NGUYỄN TIẾN HẢI - VP Công ty - Phó phòng Kinh doanh & Marketing - Phụ trách CNTT';
         }
         else input.value = record?.[field] || '';
+    });
+    equipmentProposalDateFields.forEach(field => {
+        const input = form.elements.namedItem(field);
+        input.dataset.unknownDate = record?.[field] === '?' ? '?' : '';
     });
     equipmentProposalImageFields.forEach(field => setImagePreview(field, record?.[field] || ''));
     selectedEquipmentProposalUnit = record?.unit || '';
@@ -10817,6 +11540,99 @@ document.getElementById('equipmentProposalNextPageBtn')?.addEventListener('click
     if (equipmentProposalPage >= pageCount) return;
     equipmentProposalPage += 1;
     renderEquipmentProposalPage();
+});
+const equipmentProposalImportButton = document.getElementById('equipmentProposalImportBtn');
+const equipmentProposalImportFile = document.getElementById('equipmentProposalImportFile');
+equipmentProposalImportButton?.addEventListener('click', async () => {
+    if (!isAdmin()) {
+        await showCustomAlert('Bạn không có quyền nhập phiếu đề xuất CCDC.');
+        return;
+    }
+    equipmentProposalImportFile?.click();
+});
+equipmentProposalImportFile?.addEventListener('change', async () => {
+    const file = equipmentProposalImportFile.files?.[0];
+    if (!file) return;
+    if (!isAdmin()) {
+        equipmentProposalImportFile.value = '';
+        await showCustomAlert('Bạn không có quyền nhập phiếu đề xuất CCDC.');
+        return;
+    }
+
+    equipmentProposalImportButton.disabled = true;
+    equipmentProposalImportButton.textContent = 'Đang đọc Excel...';
+    try {
+        if (!/\.(xlsx|xls)$/i.test(file.name)) {
+            throw new Error('Vui lòng chọn file Excel .xlsx hoặc .xls.');
+        }
+        if (file.size > 10 * 1024 * 1024) {
+            throw new Error('File Excel không được vượt quá 10 MB.');
+        }
+        if (typeof XLSX === 'undefined') {
+            throw new Error('Không tải được thư viện đọc Excel. Vui lòng tải lại trang.');
+        }
+        const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+        const parsed = parseEquipmentProposalExcel(workbook);
+        if (parsed.invalidRows.length) {
+            const details = parsed.invalidRows.slice(0, 12).join('<br>');
+            const remaining = parsed.invalidRows.length - 12;
+            throw new Error(
+                `Có ${parsed.invalidRows.length} lỗi dữ liệu nên chưa nhập dòng nào:<br>${details}` +
+                (remaining > 0 ? `<br>... và ${remaining} lỗi khác.` : '')
+            );
+        }
+
+        const sample = parsed.records.slice(0, 3).map((record, index) =>
+            `${index + 1}. ${record.unit} — ${formatDisplayDate(record.requestDate)} — ${record.itemName}`
+        ).map(escapeEquipmentProposalImportHtml).join('<br>');
+        const confirmed = await showCustomConfirm(
+            `File: ${escapeEquipmentProposalImportHtml(file.name)}<br>` +
+            `Sheet: ${escapeEquipmentProposalImportHtml(parsed.sheetName)}<br>` +
+            `Sẽ thêm ${parsed.records.length} phiếu mới. Dữ liệu hiện có sẽ được giữ nguyên.<br><br>` +
+            `<strong>Xem trước:</strong><br>${sample}<br><br>Bạn muốn tiếp tục nhập?`
+        );
+        if (!confirmed) return;
+
+        equipmentProposalImportButton.textContent = 'Đang lưu dữ liệu...';
+        const now = Date.now();
+        const updates = {};
+        parsed.records.forEach(record => {
+            const recordId = push(ref(db, 'equipmentSupplyProposals')).key;
+            if (!recordId) throw new Error('Không thể tạo mã phiếu đề xuất.');
+            updates[`equipmentSupplyProposals/${recordId}`] = {
+                ...record,
+                createdAt: now,
+                updatedAt: now
+            };
+        });
+        await update(ref(db), updates);
+        await loadEquipmentProposalRecords();
+        await showCustomAlert(`Đã nhập thành công ${parsed.records.length} phiếu đề xuất CCDC.`);
+    } catch (error) {
+        console.error('Lỗi nhập Excel phiếu đề xuất CCDC:', error);
+        await showCustomAlert(`Không thể nhập file Excel: ${error?.message || String(error)}`);
+    } finally {
+        equipmentProposalImportFile.value = '';
+        equipmentProposalImportButton.disabled = false;
+        equipmentProposalImportButton.textContent = '📥 Nhập Excel';
+    }
+});
+document.getElementById('equipmentProposalExportBtn')?.addEventListener('click', async event => {
+    await exportEquipmentWorkbook(
+        event.currentTarget,
+        equipmentProposalRecords,
+        createEquipmentProposalExportWorkbook,
+        'phieu_de_xuat_ccdc',
+        'phiếu đề xuất CCDC'
+    );
+});
+document.getElementById('equipmentProposalDeleteAllBtn')?.addEventListener('click', async event => {
+    await deleteAllEquipmentRecords(
+        'equipmentSupplyProposals',
+        'phiếu đề xuất CCDC',
+        event.currentTarget,
+        loadEquipmentProposalRecords
+    );
 });
 document.getElementById('equipmentProposalAddBtn')?.addEventListener('click', () => openEquipmentProposalEditor());
 document.getElementById('equipmentProposalCancelBtn')?.addEventListener('click', returnToEquipmentProposalList);
@@ -10865,13 +11681,18 @@ equipmentProposalForm.addEventListener('submit', async event => {
     const id = equipmentProposalForm.elements.namedItem('id').value;
     const record = {};
     equipmentProposalFields.forEach(field => {
-        record[field] = String(equipmentProposalForm.elements.namedItem(field).value || '').trim();
+        const input = equipmentProposalForm.elements.namedItem(field);
+        const value = String(input.value || '').trim();
+        record[field] = equipmentProposalDateFields.includes(field) &&
+            !value && input.dataset.unknownDate === '?'
+            ? '?'
+            : value;
     });
     const hasInvalidDate = equipmentProposalDateFields.some(field =>
-        record[field] && !isValidYmd(record[field])
+        record[field] && record[field] !== '?' && !isValidYmd(record[field])
     );
-    if (hasInvalidDate || !record.requestDate || !record.unit || !record.proposer || !record.itemName) {
-        await showCustomAlert('Vui lòng nhập đơn vị, ngày gửi hợp lệ, người đề xuất và tên CCDC.');
+    if (hasInvalidDate || !record.unit || !record.proposer || !record.itemName) {
+        await showCustomAlert('Vui lòng nhập đơn vị, người đề xuất và tên CCDC; các ngày nếu nhập cần hợp lệ.');
         return;
     }
 

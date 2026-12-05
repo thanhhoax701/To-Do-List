@@ -7073,6 +7073,19 @@ body {
     font-size: 13px;
 }
 
+.equipment-proposal-toolbar-actions,
+.equipment-log-toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.equipment-proposal-toolbar-actions button,
+.equipment-log-toolbar-actions button {
+    white-space: nowrap;
+}
+
 .equipment-log-table-wrap {
     width: 100%;
     flex: 1 1 auto;
@@ -7457,6 +7470,22 @@ html.equipment-log-open body {
     .equipment-log-toolbar {
         align-items: flex-start;
         flex-direction: column;
+    }
+
+    .equipment-proposal-toolbar-actions,
+    .equipment-log-toolbar-actions {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .equipment-proposal-toolbar-actions button,
+    .equipment-log-toolbar-actions button {
+        width: 100%;
+        min-width: 0;
+        min-height: 44px;
+        white-space: normal;
+        line-height: 1.25;
     }
 }
 

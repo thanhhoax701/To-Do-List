@@ -352,7 +352,13 @@
                     <h2 id="equipmentLogTitle">NHẬT KÝ THIẾT BỊ</h2>
                     <div class="equipment-log-toolbar">
                         <p id="equipmentLogCount" role="status" aria-live="polite">Đang tải nhật ký...</p>
-                        <button type="button" id="equipmentLogAddBtn" class="btn-add">＋ Thêm nhật ký</button>
+                        <div class="equipment-log-toolbar-actions">
+                            <button type="button" id="equipmentLogImportBtn" class="btn-edit">📥 Nhập Excel</button>
+                            <input type="file" id="equipmentLogImportFile" accept=".xlsx,.xls" hidden>
+                            <button type="button" id="equipmentLogExportBtn" class="btn-edit">📤 Xuất Excel</button>
+                            <button type="button" id="equipmentLogDeleteAllBtn" class="btn-delete">🗑️ Xóa toàn bộ</button>
+                            <button type="button" id="equipmentLogAddBtn" class="btn-add">＋ Thêm nhật ký</button>
+                        </div>
                     </div>
                     <div id="equipmentLogTableWrap" class="equipment-log-table-wrap">
                         <table class="equipment-log-table">
@@ -487,7 +493,13 @@
                     <h2 id="equipmentProposalTitle">PHIẾU ĐỀ XUẤT CCDC</h2>
                     <div class="equipment-log-toolbar">
                         <p id="equipmentProposalCount" role="status" aria-live="polite">Đang tải phiếu đề xuất...</p>
-                        <button type="button" id="equipmentProposalAddBtn" class="btn-add">＋ Thêm phiếu đề xuất</button>
+                        <div class="equipment-proposal-toolbar-actions">
+                            <button type="button" id="equipmentProposalImportBtn" class="btn-edit">📥 Nhập Excel</button>
+                            <input type="file" id="equipmentProposalImportFile" accept=".xlsx,.xls" hidden>
+                            <button type="button" id="equipmentProposalExportBtn" class="btn-edit">📤 Xuất Excel</button>
+                            <button type="button" id="equipmentProposalDeleteAllBtn" class="btn-delete">🗑️ Xóa toàn bộ</button>
+                            <button type="button" id="equipmentProposalAddBtn" class="btn-add">＋ Thêm phiếu đề xuất</button>
+                        </div>
                     </div>
                     <div id="equipmentProposalTableWrap" class="equipment-log-table-wrap">
                         <table class="equipment-log-table equipment-proposal-table">
@@ -563,7 +575,7 @@
                         <label>Đơn vị
                             <input type="text" name="unit" maxlength="160" autocomplete="off" placeholder="Chọn đơn vị" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="equipmentProposalUnitList" required>
                         </label>
-                        <label>Ngày gửi<input type="date" name="requestDate" required></label>
+                        <label>Ngày gửi<input type="date" name="requestDate"></label>
                         <label>Người gửi / người đề xuất
                             <input type="text" name="proposer" maxlength="180" autocomplete="off" placeholder="Chọn đơn vị trước" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="equipmentProposalProposerList" disabled required>
                         </label>
@@ -576,7 +588,9 @@
                             <span class="realtime-image-hint">Chọn ảnh hoặc bấm vào đây rồi dán ảnh (Ctrl+V)</span>
                             <img class="realtime-image-preview" alt="Xem trước hình ảnh minh họa" hidden>
                         </div>
-                        <label>Người nhận phiếu đề xuất<input type="text" name="recipient" maxlength="160"></label>
+                        <label>Người nhận phiếu đề xuất (thành viên IT)
+                            <input type="text" name="recipient" maxlength="180" autocomplete="off" placeholder="Chọn thành viên IT" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="equipmentProposalRecipientList">
+                        </label>
                         <label>Thời gian nhận<input type="date" name="timeReceived"></label>
                         <label>Người duyệt đề xuất (bộ phận IT)<input type="text" name="approver" maxlength="180"></label>
                         <label>Thời gian duyệt (bộ phận IT)<input type="date" name="approvalTime"></label>
@@ -626,9 +640,7 @@
                         </div>
                     </form>
                 </div>
-            cd D:\06_CODE\IT\To-Do-List
-            firebase login
-            firebase deploy --only database --project to-do-list-9fdd5            </div>
+            </div>
             <div id="nbItScheduleModal" class="modal menu-detail-modal nb-it-schedule-modal" role="dialog" aria-modal="true" aria-labelledby="nbItScheduleTitle" aria-hidden="true">
                 <div class="modal-content nb-it-schedule-content">
                     <button type="button" class="menu-detail-close" aria-label="Đóng">&times;</button>
