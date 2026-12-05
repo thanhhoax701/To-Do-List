@@ -353,18 +353,18 @@
                         <table class="equipment-log-table">
                             <colgroup>
                                 <col style="width:5%">
-                                <col style="width:4%">
-                                <col style="width:7%">
-                                <col style="width:7%">
-                                <col style="width:7%">
                                 <col style="width:6%">
-                                <col style="width:5%">
-                                <col style="width:4%">
-                                <col style="width:7%">
-                                <col style="width:7%">
-                                <col style="width:7%">
                                 <col style="width:6%">
-                                <col style="width:5%">
+                                <col style="width:6%">
+                                <col style="width:6%">
+                                <col style="width:6%">
+                                <col style="width:6%">
+                                <col style="width:6%">
+                                <col style="width:6%">
+                                <col style="width:6%">
+                                <col style="width:6%">
+                                <col style="width:6%">
+                                <col style="width:6%">
                                 <col style="width:6%">
                                 <col style="width:6%">
                                 <col style="width:6%">
@@ -420,7 +420,13 @@
                         <label>Người gửi<input type="text" name="senderName" maxlength="160" autocomplete="off" placeholder="Chọn nhân viên IT"></label>
                         <label>Thiết bị gửi<input type="text" name="senderEquipment" maxlength="240"></label>
                         <label>Tình trạng gửi<input type="text" name="senderCondition" maxlength="500"></label>
-                        <label>Hình ảnh gửi (đường dẫn)<input type="url" name="senderImage" maxlength="1000"></label>
+                        <div class="equipment-log-image-field" data-equipment-image-field="senderImage" tabindex="0" role="group" aria-label="Hình ảnh gửi">
+                            <span class="equipment-log-image-label">Hình ảnh gửi</span>
+                            <input type="hidden" name="senderImage">
+                            <input class="equipment-log-image-file" type="file" accept="image/*" aria-label="Tải hình ảnh gửi lên">
+                            <span class="equipment-log-image-hint">Chọn ảnh hoặc bấm vào đây rồi dán ảnh (Ctrl+V)</span>
+                            <img class="equipment-log-image-preview" alt="Xem trước hình ảnh gửi" hidden>
+                        </div>
                         <label>Trạng thái gửi
                             <select name="senderStatus">
                                 <option value="">Chưa cập nhật</option>
@@ -437,7 +443,13 @@
                         <label>Người nhận<input type="text" name="recipientName" maxlength="160" autocomplete="off" placeholder="Chọn đơn vị nhận trước" disabled></label>
                         <label>Thiết bị nhận<input type="text" name="recipientEquipment" maxlength="240"></label>
                         <label>Tình trạng nhận<input type="text" name="recipientCondition" maxlength="500"></label>
-                        <label>Hình ảnh nhận (đường dẫn)<input type="url" name="recipientImage" maxlength="1000"></label>
+                        <div class="equipment-log-image-field" data-equipment-image-field="recipientImage" tabindex="0" role="group" aria-label="Hình ảnh nhận">
+                            <span class="equipment-log-image-label">Hình ảnh nhận</span>
+                            <input type="hidden" name="recipientImage">
+                            <input class="equipment-log-image-file" type="file" accept="image/*" aria-label="Tải hình ảnh nhận lên">
+                            <span class="equipment-log-image-hint">Chọn ảnh hoặc bấm vào đây rồi dán ảnh (Ctrl+V)</span>
+                            <img class="equipment-log-image-preview" alt="Xem trước hình ảnh nhận" hidden>
+                        </div>
                         <label>Trạng thái nhận
                             <select name="recipientStatus">
                                 <option value="">Chưa cập nhật</option>
@@ -459,6 +471,10 @@
                         </div>
                     </form>
                 </div>
+            </div>
+            <div id="equipmentLogImageViewer" class="equipment-log-image-viewer" role="dialog" aria-modal="true" aria-label="Xem hình ảnh thiết bị" aria-hidden="true">
+                <button type="button" class="equipment-log-image-viewer-close" aria-label="Đóng hình ảnh">&times;</button>
+                <img id="equipmentLogImageViewerImage" alt="Hình ảnh thiết bị phóng lớn">
             </div>
             <div id="nbItScheduleModal" class="modal menu-detail-modal nb-it-schedule-modal" role="dialog" aria-modal="true" aria-labelledby="nbItScheduleTitle" aria-hidden="true">
                 <div class="modal-content nb-it-schedule-content">

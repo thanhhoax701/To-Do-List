@@ -9853,9 +9853,15 @@ function appendEquipmentLogCardField(container, field, record) {
     label.textContent = equipmentLogFieldLabels[field];
     const value = document.createElement('dd');
     const fieldValue = String(record[field] || '');
-    value.textContent = field === 'date' || field === 'returnDate'
-        ? (fieldValue ? formatDisplayDate(fieldValue) : '—')
-        : (fieldValue || '—');
+    if (field === 'senderImage' || field === 'recipientImage') {
+        const imageLink = createEquipmentLogImageLink(fieldValue, 'equipment-log-card-image');
+        if (imageLink) value.appendChild(imageLink);
+        else value.textContent = '—';
+    } else {
+        value.textContent = field === 'date' || field === 'returnDate'
+            ? (fieldValue ? formatDisplayDate(fieldValue) : '—')
+            : (fieldValue || '—');
+    }
     item.append(label, value);
     container.appendChild(item);
 }
@@ -9927,12 +9933,187 @@ function appendEquipmentLogCard(container, record) {
 }
 
 const equipmentLogForm = document.getElementById('equipmentLogForm');
+const equipmentLogImageFiles = new Map();
+const equipmentLogImageMaxSize = 10 * 1024 * 1024;
 const equipmentSenderEquipmentInput = equipmentLogForm.elements.namedItem('senderEquipment');
 const equipmentRecipientEquipmentInput = equipmentLogForm.elements.namedItem('recipientEquipment');
 const equipmentSenderConditionInput = equipmentLogForm.elements.namedItem('senderCondition');
 const equipmentRecipientConditionInput = equipmentLogForm.elements.namedItem('recipientCondition');
 const equipmentRecipientUnitInput = equipmentLogForm.elements.namedItem('recipientUnit');
 const equipmentRecipientNameInput = equipmentLogForm.elements.namedItem('recipientName');
+
+function createEquipmentLogImageLink(value, imageClassName) {
+    if (!isEquipmentLogImageSource(value)) return null;
+    try {
+        const link = document.createElement('a');
+        link.href = value;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.dataset.equipmentLogImageViewer = 'true';
+        const image = document.createElement('img');
+        image.className = imageClassName;
+        image.src = value;
+        image.alt = 'Hình ảnh thiết bị';
+        image.loading = 'lazy';
+        link.appendChild(image);
+        return link;
+    } catch (error) {
+        return null;
+    }
+}
+
+function isEquipmentLogImageSource(value) {
+    if (typeof value !== 'string' || !value) return false;
+    if (/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(value)) return true;
+    try {
+        const url = new URL(value);
+        return url.protocol === 'http:' || url.protocol === 'https:';
+    } catch (error) {
+        return false;
+    }
+}
+
+const equipmentLogImageViewer = document.getElementById('equipmentLogImageViewer');
+const equipmentLogImageViewerImage = document.getElementById('equipmentLogImageViewerImage');
+const equipmentLogImageViewerClose = equipmentLogImageViewer.querySelector('.equipment-log-image-viewer-close');
+let equipmentLogImageViewerTrigger = null;
+
+function closeEquipmentLogImageViewer() {
+    equipmentLogImageViewer.classList.remove('show');
+    equipmentLogImageViewer.setAttribute('aria-hidden', 'true');
+    equipmentLogImageViewerImage.removeAttribute('src');
+    if (equipmentLogImageViewerTrigger?.isConnected) equipmentLogImageViewerTrigger.focus();
+    equipmentLogImageViewerTrigger = null;
+}
+
+document.getElementById('equipmentLogTableWrap')?.addEventListener('click', event => {
+    const imageLink = event.target.closest('a[data-equipment-log-image-viewer]');
+    if (!imageLink) return;
+    event.preventDefault();
+    equipmentLogImageViewerTrigger = imageLink;
+    equipmentLogImageViewerImage.src = imageLink.href;
+    equipmentLogImageViewer.classList.add('show');
+    equipmentLogImageViewer.setAttribute('aria-hidden', 'false');
+    equipmentLogImageViewerClose.focus();
+});
+equipmentLogImageViewerClose.addEventListener('click', closeEquipmentLogImageViewer);
+equipmentLogImageViewer.addEventListener('click', event => {
+    if (event.target === equipmentLogImageViewer) closeEquipmentLogImageViewer();
+});
+
+function setEquipmentLogImagePreview(field, value) {
+    const container = document.querySelector(`[data-equipment-image-field="${field}"]`);
+    const preview = container?.querySelector('.equipment-log-image-preview');
+    if (!container || !preview) return;
+    if (container.dataset.previewObjectUrl) {
+        URL.revokeObjectURL(container.dataset.previewObjectUrl);
+        delete container.dataset.previewObjectUrl;
+    }
+    if (!value) {
+        preview.removeAttribute('src');
+        preview.hidden = true;
+        return;
+    }
+    const objectUrl = value instanceof File ? URL.createObjectURL(value) : '';
+    const src = objectUrl || value;
+    if (!objectUrl && !isEquipmentLogImageSource(src)) {
+        preview.removeAttribute('src');
+        preview.hidden = true;
+        return;
+    }
+    if (objectUrl) {
+        container.dataset.previewObjectUrl = objectUrl;
+    }
+    preview.src = src;
+    preview.hidden = false;
+}
+
+async function compressEquipmentLogImage(file) {
+    const bitmap = await createImageBitmap(file);
+    try {
+        let width = bitmap.width;
+        let height = bitmap.height;
+        const largestSide = Math.max(width, height);
+        if (largestSide > 1280) {
+            const scale = 1280 / largestSide;
+            width = Math.round(width * scale);
+            height = Math.round(height * scale);
+        }
+
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Trình duyệt không hỗ trợ xử lý ảnh.');
+        let quality = 0.82;
+        let blob;
+        while (true) {
+            canvas.width = width;
+            canvas.height = height;
+            context.drawImage(bitmap, 0, 0, width, height);
+            blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
+            if (!blob) throw new Error('Không thể nén ảnh.');
+            if (blob.size <= 700 * 1024) break;
+            if (quality > 0.55) {
+                quality -= 0.1;
+            } else if (Math.max(width, height) > 640) {
+                width = Math.max(1, Math.round(width * 0.8));
+                height = Math.max(1, Math.round(height * 0.8));
+                quality = 0.75;
+            } else {
+                throw new Error('Ảnh quá phức tạp để nén lưu vào Realtime Database.');
+            }
+        }
+        return await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+                if (typeof reader.result === 'string') resolve(reader.result);
+                else reject(new Error('Không thể đọc ảnh đã nén.'));
+            };
+            reader.onerror = () => reject(reader.error || new Error('Không thể đọc ảnh đã nén.'));
+            reader.readAsDataURL(blob);
+        });
+    } finally {
+        bitmap.close();
+    }
+}
+
+async function selectEquipmentLogImage(field, file) {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+        await showCustomAlert('Vui lòng chọn tệp hình ảnh.');
+        return;
+    }
+    if (file.size > equipmentLogImageMaxSize) {
+        await showCustomAlert('Ảnh không được vượt quá 10 MB.');
+        return;
+    }
+    equipmentLogImageFiles.set(field, file);
+    setEquipmentLogImagePreview(field, file);
+}
+
+document.querySelectorAll('.equipment-log-image-field').forEach(container => {
+    const field = container.dataset.equipmentImageField;
+    const fileInput = container.querySelector('.equipment-log-image-file');
+    container.addEventListener('click', event => {
+        if (event.target !== fileInput) container.focus();
+    });
+    fileInput.addEventListener('change', () => {
+        void selectEquipmentLogImage(field, fileInput.files[0]).catch(error => {
+            console.error('Không thể chọn hình ảnh nhật ký thiết bị:', error);
+            void showCustomAlert(`Không thể chọn ảnh: ${error?.message || String(error)}`);
+        });
+    });
+    container.addEventListener('paste', event => {
+        const imageItem = Array.from(event.clipboardData?.items || [])
+            .find(item => item.type.startsWith('image/'));
+        const file = imageItem?.getAsFile();
+        if (!file) return;
+        event.preventDefault();
+        void selectEquipmentLogImage(field, file).catch(error => {
+            console.error('Không thể dán hình ảnh nhật ký thiết bị:', error);
+            void showCustomAlert(`Không thể dán ảnh: ${error?.message || String(error)}`);
+        });
+    });
+});
 
 equipmentSenderEquipmentInput.addEventListener('input', () => {
     if (!equipmentRecipientEquipmentCustomized) {
@@ -9975,10 +10156,14 @@ function openEquipmentLogEditor(record = null, isDuplicate = false) {
     }
 
     form.reset();
+    equipmentLogImageFiles.clear();
     form.elements.namedItem('id').value = isDuplicate ? '' : (record?.id || '');
     form.elements.namedItem('date').value = record?.date || getTodayString();
     equipmentLogFields.slice(1).forEach(field => {
         form.elements.namedItem(field).value = record?.[field] || '';
+    });
+    ['senderImage', 'recipientImage'].forEach(field => {
+        setEquipmentLogImagePreview(field, record?.[field] || '');
     });
     form.elements.namedItem('senderUnit').value = record?.senderUnit || 'Bộ phận IT';
     equipmentRecipientEquipmentCustomized = Boolean(
@@ -10031,22 +10216,9 @@ function appendEquipmentLogCell(row, field, record) {
     }
 
     if (field === 'senderImage' || field === 'recipientImage') {
-        try {
-            const url = new URL(value);
-            if (url.protocol === 'http:' || url.protocol === 'https:') {
-                const link = document.createElement('a');
-                link.href = url.href;
-                link.target = '_blank';
-                link.rel = 'noopener noreferrer';
-                link.textContent = value;
-                link.title = value;
-                cell.appendChild(link);
-            } else {
-                cell.textContent = value;
-            }
-        } catch (error) {
-            cell.textContent = value;
-        }
+        const imageLink = createEquipmentLogImageLink(value, 'equipment-log-table-image');
+        if (imageLink) cell.appendChild(imageLink);
+        else cell.textContent = value;
     } else if (field === 'date' || field === 'returnDate') {
         cell.textContent = formatDisplayDate(value);
     } else if (field === 'senderStatus' || field === 'recipientStatus') {
@@ -10236,28 +10408,39 @@ document.getElementById('equipmentLogForm')?.addEventListener('submit', async ev
         return;
     }
     const saveButton = document.getElementById('equipmentLogSaveBtn');
+    const saveButtonText = saveButton.textContent;
     saveButton.disabled = true;
+    saveButton.textContent = 'Đang tải ảnh và lưu...';
     try {
+        const recordId = id || push(ref(db, 'equipmentTransferLogs')).key;
+        if (!recordId) throw new Error('Không thể tạo mã nhật ký thiết bị.');
+        for (const field of ['senderImage', 'recipientImage']) {
+            const file = equipmentLogImageFiles.get(field);
+            if (!file) continue;
+            record[field] = await compressEquipmentLogImage(file);
+        }
+        const now = Date.now();
         if (id) {
-            await update(ref(db, `equipmentTransferLogs/${id}`), {
+            await update(ref(db, `equipmentTransferLogs/${recordId}`), {
                 ...record,
-                updatedAt: Date.now()
+                updatedAt: now
             });
         } else {
-            const entryRef = push(ref(db, 'equipmentTransferLogs'));
-            await set(entryRef, {
+            await set(ref(db, `equipmentTransferLogs/${recordId}`), {
                 ...record,
-                createdAt: Date.now(),
-                updatedAt: Date.now()
+                createdAt: now,
+                updatedAt: now
             });
         }
         returnToEquipmentLog();
         await loadEquipmentLog();
     } catch (error) {
         console.error('Không thể lưu nhật ký thiết bị:', error);
-        await showCustomAlert(`Không thể lưu nhật ký: ${error?.message || String(error)}`);
+        const errorDetails = [error?.code, error?.message || String(error)].filter(Boolean).join(' - ');
+        await showCustomAlert(`Không thể lưu nhật ký: ${errorDetails}`);
     } finally {
         saveButton.disabled = false;
+        saveButton.textContent = saveButtonText;
     }
 });
 
@@ -10786,6 +10969,10 @@ restoreSavedSession();
 // Keyboard shortcut to close modals
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+        if (equipmentLogImageViewer.classList.contains('show')) {
+            closeEquipmentLogImageViewer();
+            return;
+        }
         const openMenuModal = scheduleEditorModal.classList.contains('show')
             ? scheduleEditorModal
             : menuDetailModals.find(menuModal => menuModal.classList.contains('show'));
