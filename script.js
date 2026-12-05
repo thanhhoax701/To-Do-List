@@ -10784,7 +10784,8 @@ function parseEquipmentProposalExcel(workbook) {
 
     const range = XLSX.utils.decode_range(worksheet['!ref'] || 'A1');
     const records = [];
-    const invalidRows = [];
+    let invalidDateCount = 0;
+    let nonImageValueCount = 0;
     for (let rowIndex = Math.max(headerRowIndex + 1, 2); rowIndex <= range.e.r; rowIndex += 1) {
         const hasData = equipmentProposalFields.some(field => {
             const cell = worksheet[XLSX.utils.encode_cell({ r: rowIndex, c: columns[field] })];
@@ -10796,24 +10797,19 @@ function parseEquipmentProposalExcel(workbook) {
         equipmentProposalFields.forEach(field => {
             const cell = worksheet[XLSX.utils.encode_cell({ r: rowIndex, c: columns[field] })];
             if (equipmentProposalDateFields.includes(field)) {
+                const rawDate = equipmentProposalExcelCellValue(cell);
                 record[field] = normalizeEquipmentProposalExcelDate(cell) || '';
-                if (equipmentProposalExcelCellValue(cell) && !record[field]) {
-                    invalidRows.push(`Dòng ${rowIndex + 1}: ngày “${equipmentProposalFieldLabels[field]}” không hợp lệ.`);
-                }
+                if (rawDate && !record[field]) invalidDateCount += 1;
                 return;
             }
-            record[field] = equipmentProposalExcelCellValue(
+            const value = equipmentProposalExcelCellValue(
                 cell,
                 equipmentProposalImageFields.includes(field)
             );
-        });
-        ['illustrationImage', 'approvalImage', 'resendImage', 'equipmentImage'].forEach(field => {
-            if (record[field] && !/^https?:\/\//i.test(record[field]) && !/^data:image\//i.test(record[field])) {
-                invalidRows.push(`Dòng ${rowIndex + 1}: “${equipmentProposalFieldLabels[field]}” phải là đường dẫn ảnh http(s).`);
+            if (equipmentProposalImageFields.includes(field) && value && !isImageSource(value)) {
+                nonImageValueCount += 1;
             }
-        });
-        ['unit', 'proposer', 'itemName'].forEach(field => {
-            if (!record[field]) invalidRows.push(`Dòng ${rowIndex + 1}: thiếu “${equipmentProposalFieldLabels[field]}”.`);
+            record[field] = value;
         });
         Object.entries(equipmentProposalImportDefaults).forEach(([field, defaultValue]) => {
             if (!record[field]) record[field] = defaultValue;
@@ -10821,7 +10817,7 @@ function parseEquipmentProposalExcel(workbook) {
         records.push(record);
     }
     if (!records.length) throw new Error('Sheet không có dòng dữ liệu phiếu đề xuất để nhập.');
-    return { records, invalidRows, sheetName };
+    return { records, invalidDateCount, nonImageValueCount, sheetName };
 }
 
 const equipmentLogImportFallbackColumns = {
@@ -11301,7 +11297,7 @@ function appendEquipmentProposalValue(container, field, record, isCard = false) 
             isCard ? 'equipment-log-card-image' : 'equipment-log-table-image'
         );
         if (imageLink) container.appendChild(imageLink);
-        else container.textContent = '—';
+        else container.textContent = value || '—';
         return;
     }
     if (equipmentProposalDateFields.includes(field)) {
@@ -11573,22 +11569,24 @@ equipmentProposalImportFile?.addEventListener('change', async () => {
         }
         const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
         const parsed = parseEquipmentProposalExcel(workbook);
-        if (parsed.invalidRows.length) {
-            const details = parsed.invalidRows.slice(0, 12).join('<br>');
-            const remaining = parsed.invalidRows.length - 12;
-            throw new Error(
-                `Có ${parsed.invalidRows.length} lỗi dữ liệu nên chưa nhập dòng nào:<br>${details}` +
-                (remaining > 0 ? `<br>... và ${remaining} lỗi khác.` : '')
-            );
-        }
 
         const sample = parsed.records.slice(0, 3).map((record, index) =>
             `${index + 1}. ${record.unit} — ${formatDisplayDate(record.requestDate)} — ${record.itemName}`
         ).map(escapeEquipmentProposalImportHtml).join('<br>');
+        const importNotes = [];
+        if (parsed.nonImageValueCount) {
+            importNotes.push(
+                `${parsed.nonImageValueCount} ô ảnh không phải đường dẫn ảnh sẽ được giữ dưới dạng chữ, không hiển thị như hình.`
+            );
+        }
+        if (parsed.invalidDateCount) {
+            importNotes.push(`${parsed.invalidDateCount} ngày không hợp lệ sẽ được để trống.`);
+        }
         const confirmed = await showCustomConfirm(
             `File: ${escapeEquipmentProposalImportHtml(file.name)}<br>` +
             `Sheet: ${escapeEquipmentProposalImportHtml(parsed.sheetName)}<br>` +
             `Sẽ thêm ${parsed.records.length} phiếu mới. Dữ liệu hiện có sẽ được giữ nguyên.<br><br>` +
+            (importNotes.length ? `<strong>Lưu ý:</strong><br>${importNotes.join('<br>')}<br><br>` : '') +
             `<strong>Xem trước:</strong><br>${sample}<br><br>Bạn muốn tiếp tục nhập?`
         );
         if (!confirmed) return;

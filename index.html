@@ -156,14 +156,9 @@
                         <span class="menu-category-text">3. NHÂN VIÊN</span>
                         <span class="menu-category-arrow">›</span>
                     </button>
-                    <button type="button" class="menu-category-btn" data-menu-modal="equipmentLogModal">
+                    <button type="button" class="menu-category-btn" data-menu-modal="equipmentManagementModal">
                         <span class="menu-category-icon">🖥️</span>
-                        <span class="menu-category-text">4. NHẬT KÝ THIẾT BỊ</span>
-                        <span class="menu-category-arrow">›</span>
-                    </button>
-                    <button type="button" class="menu-category-btn" data-menu-modal="equipmentProposalModal">
-                        <span class="menu-category-icon">🧾</span>
-                        <span class="menu-category-text">5. PHIẾU ĐỀ XUẤT CCDC</span>
+                        <span class="menu-category-text">4. QUẢN LÝ THIẾT BỊ</span>
                         <span class="menu-category-arrow">›</span>
                     </button>
                 </div>
@@ -346,10 +341,29 @@
                     </section>
                 </div>
             </div>
+            <div id="equipmentManagementModal" class="modal menu-detail-modal" role="dialog" aria-modal="true" aria-labelledby="equipmentManagementTitle" aria-hidden="true">
+                <div class="modal-content menu-detail-content">
+                    <button type="button" class="menu-detail-close" aria-label="Đóng">&times;</button>
+                    <h2 id="equipmentManagementTitle">QUẢN LÝ THIẾT BỊ</h2>
+                    <div class="menu-detail-sections">
+                        <button type="button" class="menu-category-btn" data-menu-modal="equipmentLogModal">
+                            <span class="menu-category-icon">🖥️</span>
+                            <span class="menu-category-text">NHẬT KÝ THIẾT BỊ</span>
+                            <span class="menu-category-arrow">›</span>
+                        </button>
+                        <button type="button" class="menu-category-btn" data-menu-modal="equipmentProposalModal">
+                            <span class="menu-category-icon">🧾</span>
+                            <span class="menu-category-text">PHIẾU ĐỀ XUẤT CCDC</span>
+                            <span class="menu-category-arrow">›</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
             <div id="equipmentLogModal" class="modal menu-detail-modal equipment-log-modal" role="dialog" aria-modal="true" aria-labelledby="equipmentLogTitle" aria-hidden="true">
                 <div class="modal-content equipment-log-content">
                     <button type="button" class="menu-detail-close" aria-label="Đóng">&times;</button>
                     <h2 id="equipmentLogTitle">NHẬT KÝ THIẾT BỊ</h2>
+                    <button type="button" class="menu-detail-back" data-menu-parent="equipmentManagementModal">‹ Quay lại QUẢN LÝ THIẾT BỊ</button>
                     <div class="equipment-log-toolbar">
                         <p id="equipmentLogCount" role="status" aria-live="polite">Đang tải nhật ký...</p>
                         <div class="equipment-log-toolbar-actions">
@@ -491,6 +505,7 @@
                 <div class="modal-content equipment-log-content">
                     <button type="button" class="menu-detail-close" aria-label="Đóng">&times;</button>
                     <h2 id="equipmentProposalTitle">PHIẾU ĐỀ XUẤT CCDC</h2>
+                    <button type="button" class="menu-detail-back" data-menu-parent="equipmentManagementModal">‹ Quay lại QUẢN LÝ THIẾT BỊ</button>
                     <div class="equipment-log-toolbar">
                         <p id="equipmentProposalCount" role="status" aria-live="polite">Đang tải phiếu đề xuất...</p>
                         <div class="equipment-proposal-toolbar-actions">
