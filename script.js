@@ -4468,7 +4468,9 @@ function parseNbItExcelWorkbook(workbook, year, employees) {
     let unknownEmployeeRows = 0;
     let duplicateFileCells = 0;
     let monthSections = 0;
+    let matchedEmployeeRows = 0;
     const importedYears = new Set();
+    const importedPeriods = new Set();
     const addEntry = (employee, employeeName, marker, kind, startDate, endDate) => {
         const overlapsExisting = [...entries.values()].some(entry =>
             entry.employeeKey === employee.key &&
@@ -4510,6 +4512,7 @@ function parseNbItExcelWorkbook(workbook, year, employees) {
         sections.forEach((section, sectionIndex) => {
             monthSections += 1;
             importedYears.add(sheetYear);
+            importedPeriods.add(`${sheetYear}-${String(section.month).padStart(2, '0')}`);
             const nextSectionRow = sections[sectionIndex + 1]?.rowIndex ?? range.e.r + 1;
             const dayHeaderRow = section.rowIndex + 1;
             const employeeStartRow = section.rowIndex + 4;
@@ -4532,6 +4535,7 @@ function parseNbItExcelWorkbook(workbook, year, employees) {
                     continue;
                 }
                 const employee = employeeMatches[0];
+                matchedEmployeeRows += 1;
 
                 const mergedDayColumns = new Set();
                 (worksheet['!merges'] || [])
@@ -4577,6 +4581,8 @@ function parseNbItExcelWorkbook(workbook, year, employees) {
         unknownEmployeeRows,
         duplicateFileCells,
         monthSections,
+        periods: [...importedPeriods].sort(),
+        matchedEmployeeRows,
         years: [...importedYears].sort((first, second) => first - second)
     };
 }
@@ -4593,6 +4599,35 @@ function nbItScheduleEntriesFromSnapshot(snapshot) {
         entries.push({ ...entry, id: child.key, endDate });
     });
     return entries;
+}
+
+function getNbItScheduleMonthRanges(periods) {
+    return periods.map(period => {
+        const [year, month] = period.split('-').map(Number);
+        const startDate = `${period}-01`;
+        const endDate = `${period}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`;
+        return { startDate, endDate };
+    });
+}
+
+function subtractNbItSchedulePeriods(startDate, endDate, monthRanges) {
+    const remaining = [];
+    let segmentStart = startDate;
+    const addDays = (date, amount) => {
+        const result = new Date(`${date}T00:00:00Z`);
+        result.setUTCDate(result.getUTCDate() + amount);
+        return result.toISOString().slice(0, 10);
+    };
+
+    monthRanges.forEach(range => {
+        if (range.endDate < segmentStart || range.startDate > endDate) return;
+        if (range.startDate > segmentStart) {
+            remaining.push({ startDate: segmentStart, endDate: addDays(range.startDate, -1) });
+        }
+        segmentStart = addDays(range.endDate < endDate ? range.endDate : endDate, 1);
+    });
+    if (segmentStart <= endDate) remaining.push({ startDate: segmentStart, endDate });
+    return remaining;
 }
 
 async function importNbItExcelFile(file) {
@@ -4628,68 +4663,87 @@ async function importNbItExcelFile(file) {
     if (!parsed.monthSections) {
         throw new Error('Không tìm thấy khu vực tiêu đề THÁNG trong file. Hãy dùng đúng mẫu lịch NB - IT.');
     }
-    if (!parsed.entries.length) {
-        throw new Error(`Không tìm thấy ô NB, NL, NP, TC, TL hoặc HD hợp lệ trong mẫu.${parsed.unknownEmployeeRows ? ` Không khớp ${parsed.unknownEmployeeRows} dòng mã nhân viên.` : ''}`);
+    if (!parsed.matchedEmployeeRows) {
+        throw new Error(`Không tìm thấy dòng nhân viên khớp trong mẫu.${parsed.unknownEmployeeRows ? ` Không khớp ${parsed.unknownEmployeeRows} dòng mã nhân viên.` : ''}`);
     }
 
-    const alreadyScheduled = nbItScheduleEntriesFromSnapshot(schedulesSnapshot);
-    const newEntries = parsed.entries.filter(candidate => !alreadyScheduled.some(existing =>
-        existing.employeeKey === candidate.employeeKey &&
-        existing.startDate <= candidate.endDate &&
-        existing.endDate >= candidate.startDate
-    ));
-    const skippedExisting = parsed.entries.length - newEntries.length;
-    if (!newEntries.length) {
-        await showCustomAlert(`Không có lịch mới để nhập. Đã bỏ qua ${skippedExisting} ô đã có lịch` +
-            `${parsed.duplicateFileCells ? ` và ${parsed.duplicateFileCells} ô trùng trong file` : ''}` +
-            `${parsed.unknownEmployeeRows ? `; không khớp ${parsed.unknownEmployeeRows} dòng mã nhân viên` : ''}.`);
-        return;
-    }
+    const existingEntries = nbItScheduleEntriesFromSnapshot(schedulesSnapshot);
+    const monthRanges = getNbItScheduleMonthRanges(parsed.periods);
+    const replacedCount = existingEntries.filter(entry => monthRanges.some(range =>
+        entry.startDate <= range.endDate && entry.endDate >= range.startDate
+    )).length;
 
     const confirmed = await showCustomConfirm(
         `Tìm thấy ${parsed.entries.length} lịch hợp lệ thuộc ${parsed.monthSections} tháng, áp dụng cho năm ${parsed.years.join(', ')}.<br>` +
-        `Sẽ thêm ${newEntries.length} lịch mới; bỏ qua ${skippedExisting} ô đã có lịch.` +
+        `Sẽ thay thế toàn bộ lịch trong ${parsed.periods.map(period => {
+            const [year, month] = period.split('-');
+            return `${month}/${year}`;
+        }).join(', ')}; ảnh hưởng ${replacedCount} mục lịch đang có.` +
+        '<br>Các lịch kéo dài ra ngoài những tháng này sẽ được giữ lại phần ngày còn lại.' +
         `${parsed.duplicateFileCells ? `<br>Bỏ qua ${parsed.duplicateFileCells} ô trùng trong file.` : ''}` +
         `${parsed.unknownEmployeeRows ? `<br>Không khớp ${parsed.unknownEmployeeRows} dòng mã nhân viên.` : ''}<br>` +
         'Tiếp tục nhập?'
     );
     if (!confirmed) return;
 
-    const latestSnapshot = await get(nbItScheduleRef());
     if (userId !== getCurrentUserId() || !isAdmin()) throw new Error('Tài khoản đã thay đổi. Vui lòng thử lại.');
-    const latestEntries = nbItScheduleEntriesFromSnapshot(latestSnapshot);
-    const updates = {};
-    let addedCount = 0;
-    let skippedConcurrent = 0;
-    for (const candidate of newEntries) {
-        const exists = latestEntries.some(existing =>
-            existing.employeeKey === candidate.employeeKey &&
-            existing.startDate <= candidate.endDate &&
-            existing.endDate >= candidate.startDate
-        );
-        if (exists) {
-            skippedConcurrent += 1;
-            continue;
-        }
-        const entryRef = push(nbItScheduleRef());
-        if (!entryRef.key) throw new Error('Không thể tạo mã cho một lịch trong file.');
-        updates[`nbItSchedules/${userId}/${entryRef.key}`] = {
-            ...candidate,
-            createdAt: Date.now(),
-            updatedAt: Date.now()
+    const scheduleRef = nbItScheduleRef();
+    const now = Date.now();
+    const entriesToImport = parsed.entries.map(entry => {
+        const id = push(scheduleRef).key;
+        if (!id) throw new Error('Không thể tạo mã cho một lịch trong file.');
+        return {
+            id,
+            value: { ...entry, createdAt: now, updatedAt: now }
         };
-        addedCount += 1;
+    });
+    let replacedCountAfterConfirmation = 0;
+    const transaction = await runTransaction(scheduleRef, current => {
+        if (userId !== getCurrentUserId() || !isAdmin()) return;
+        const schedules = current && typeof current === 'object' ? { ...current } : {};
+        let changedCount = 0;
+        Object.entries(schedules).forEach(([id, entry]) => {
+            if (!entry || typeof entry !== 'object') return;
+            const endDate = entry.endDate || entry.startDate;
+            if (!isValidYmd(entry.startDate) || !isValidYmd(endDate) ||
+                endDate < entry.startDate || !['NB', 'NL', 'NP', 'TC', 'TL', 'HD'].includes(entry.kind)) return;
+
+            const remainingPeriods = subtractNbItSchedulePeriods(entry.startDate, endDate, monthRanges);
+            if (remainingPeriods.length === 1 &&
+                remainingPeriods[0].startDate === entry.startDate &&
+                remainingPeriods[0].endDate === endDate) return;
+
+            changedCount += 1;
+            if (!remainingPeriods.length) {
+                delete schedules[id];
+                return;
+            }
+            const [firstPeriod, ...additionalPeriods] = remainingPeriods;
+            schedules[id] = {
+                ...entry,
+                ...firstPeriod,
+                updatedAt: now
+            };
+            additionalPeriods.forEach(period => {
+                const splitId = push(scheduleRef).key;
+                if (!splitId) throw new Error('Không thể tạo mã cho phần lịch được giữ lại.');
+                schedules[splitId] = { ...entry, ...period, updatedAt: now };
+            });
+        });
+        entriesToImport.forEach(({ id, value }) => {
+            schedules[id] = value;
+        });
+        replacedCountAfterConfirmation = changedCount;
+        return schedules;
+    });
+    if (!transaction.committed) {
+        throw new Error('Không thể thay thế lịch. Tài khoản có thể đã thay đổi; vui lòng thử lại.');
     }
-    if (!addedCount) {
-        await showCustomAlert('Các ngày trong file vừa được thêm bởi người khác. Không có lịch mới nào được ghi.');
-        return;
-    }
-    if (userId !== getCurrentUserId()) throw new Error('Tài khoản đã thay đổi. Vui lòng thử lại.');
-    await update(ref(db), updates);
+    if (userId !== getCurrentUserId()) throw new Error('Tài khoản đã thay đổi. Vui lòng tải lại lịch.');
     await loadNbItSchedule();
-    const skippedTotal = skippedExisting + skippedConcurrent;
-    await showCustomAlert(`Đã nhập ${addedCount} lịch NB - IT.${skippedTotal ? ` Đã bỏ qua ${skippedTotal} ô đã có lịch.` : ''}` +
-        `${parsed.duplicateFileCells ? ` Bỏ qua ${parsed.duplicateFileCells} ô trùng trong file.` : ''}`);
+    await showCustomAlert(`Đã thay thế lịch trong ${parsed.periods.length} tháng; thêm ${entriesToImport.length} lịch và cập nhật ${replacedCountAfterConfirmation} mục lịch cũ.` +
+        `${parsed.duplicateFileCells ? ` Bỏ qua ${parsed.duplicateFileCells} ô trùng trong file.` : ''}` +
+        `${parsed.unknownEmployeeRows ? ` Không khớp ${parsed.unknownEmployeeRows} dòng mã nhân viên.` : ''}`);
 }
 
 async function loadNbItSchedule() {
