@@ -4454,6 +4454,30 @@ function nbItExcelCellText(worksheet, rowIndex, columnIndex) {
     return String(cell.w || XLSX.utils.format_cell(cell) || '').trim();
 }
 
+function nbItExcelDayHeader(worksheet, rowIndex, columnIndex, month) {
+    const cell = worksheet[XLSX.utils.encode_cell({ r: rowIndex, c: columnIndex })];
+    if (!cell) return null;
+
+    if (cell.v instanceof Date) {
+        const day = cell.v.getDate();
+        return cell.v.getMonth() + 1 === month && day >= 1 && day <= 31 ? day : null;
+    }
+
+    if (typeof cell.v === 'number') {
+        if (Number.isInteger(cell.v) && cell.v >= 1 && cell.v <= 31) return cell.v;
+        const date = XLSX.SSF.parse_date_code(cell.v);
+        return date && date.m === month && date.d >= 1 && date.d <= 31 ? date.d : null;
+    }
+
+    const text = String(cell.w || cell.v || '').trim();
+    const day = text.match(/^\d{1,2}$/);
+    if (day) {
+        const value = Number(day[0]);
+        return value >= 1 && value <= 31 ? value : null;
+    }
+    return null;
+}
+
 function parseNbItExcelWorkbook(workbook, year, employees) {
     const employeesByCode = new Map();
     employees.forEach(employee => {
@@ -4518,8 +4542,8 @@ function parseNbItExcelWorkbook(workbook, year, employees) {
             const employeeStartRow = section.rowIndex + 4;
             const daysByColumn = new Map();
             for (let columnIndex = range.s.c + 2; columnIndex <= range.e.c; columnIndex += 1) {
-                const dayValue = Number(nbItExcelCellText(worksheet, dayHeaderRow, columnIndex));
-                if (Number.isInteger(dayValue) && dayValue >= 1 && dayValue <= 31) {
+                const dayValue = nbItExcelDayHeader(worksheet, dayHeaderRow, columnIndex, section.month);
+                if (dayValue !== null) {
                     const date = `${sheetYear}-${String(section.month).padStart(2, '0')}-${String(dayValue).padStart(2, '0')}`;
                     if (isValidYmd(date)) daysByColumn.set(columnIndex, date);
                 }
