@@ -4491,21 +4491,14 @@ function parseNbItExcelWorkbook(workbook, year, employees) {
     const entries = new Map();
     let unknownEmployeeRows = 0;
     let duplicateFileCells = 0;
+    let conflictingFileCells = 0;
+    const fileConflicts = [];
     let monthSections = 0;
     let matchedEmployeeRows = 0;
     const importedYears = new Set();
     const importedPeriods = new Set();
     const addEntry = (employee, employeeName, marker, kind, startDate, endDate) => {
-        const overlapsExisting = [...entries.values()].some(entry =>
-            entry.employeeKey === employee.key &&
-            entry.startDate <= endDate &&
-            (entry.endDate || entry.startDate) >= startDate
-        );
-        if (overlapsExisting) {
-            duplicateFileCells += 1;
-            return;
-        }
-        entries.set(`${employee.key}|${startDate}`, {
+        const candidate = {
             employeeKey: employee.key,
             employeeCode: String(employee.code || ''),
             employeeName: String(employee.name || employeeName),
@@ -4513,7 +4506,40 @@ function parseNbItExcelWorkbook(workbook, year, employees) {
             label: marker.slice(0, 30) || kind,
             startDate,
             endDate
-        });
+        };
+        const overlapsExisting = [...entries.values()].filter(entry =>
+            entry.employeeKey === employee.key &&
+            entry.startDate <= endDate &&
+            (entry.endDate || entry.startDate) >= startDate
+        );
+        if (overlapsExisting.length) {
+            const isExactDuplicate = overlapsExisting.every(entry =>
+                entry.kind === candidate.kind &&
+                entry.label === candidate.label &&
+                entry.startDate === candidate.startDate &&
+                (entry.endDate || entry.startDate) === candidate.endDate
+            );
+            if (isExactDuplicate) {
+                duplicateFileCells += 1;
+                return;
+            }
+            conflictingFileCells += 1;
+            if (fileConflicts.length < 10) {
+                fileConflicts.push({
+                    employeeCode: candidate.employeeCode,
+                    startDate: candidate.startDate,
+                    endDate: candidate.endDate,
+                    incomingLabel: candidate.label,
+                    existing: overlapsExisting.map(entry => ({
+                        startDate: entry.startDate,
+                        endDate: entry.endDate || entry.startDate,
+                        label: entry.label || entry.kind
+                    }))
+                });
+            }
+            return;
+        }
+        entries.set(`${employee.key}|${startDate}`, candidate);
     };
     workbook.SheetNames.forEach(sheetName => {
         const worksheet = workbook.Sheets[sheetName];
@@ -4604,6 +4630,8 @@ function parseNbItExcelWorkbook(workbook, year, employees) {
         entries: [...entries.values()],
         unknownEmployeeRows,
         duplicateFileCells,
+        conflictingFileCells,
+        fileConflicts,
         monthSections,
         periods: [...importedPeriods].sort(),
         matchedEmployeeRows,
@@ -4690,6 +4718,15 @@ async function importNbItExcelFile(file) {
     if (!parsed.matchedEmployeeRows) {
         throw new Error(`Không tìm thấy dòng nhân viên khớp trong mẫu.${parsed.unknownEmployeeRows ? ` Không khớp ${parsed.unknownEmployeeRows} dòng mã nhân viên.` : ''}`);
     }
+    if (parsed.conflictingFileCells) {
+        const examples = parsed.fileConflicts.map(conflict => {
+            const existing = conflict.existing
+                .map(entry => `${entry.label} (${entry.startDate}${entry.endDate !== entry.startDate ? `–${entry.endDate}` : ''})`)
+                .join(', ');
+            return `${conflict.employeeCode}: ${conflict.incomingLabel} (${conflict.startDate}${conflict.endDate !== conflict.startDate ? `–${conflict.endDate}` : ''}) chồng lấn ${existing}`;
+        }).join('; ');
+        throw new Error(`File có ${parsed.conflictingFileCells} lịch chồng lấn nhưng nội dung khác nhau; chưa nhập để tránh làm sai lịch.${examples ? ` Ví dụ: ${examples}` : ''}`);
+    }
 
     const existingEntries = nbItScheduleEntriesFromSnapshot(schedulesSnapshot);
     const monthRanges = getNbItScheduleMonthRanges(parsed.periods);
@@ -4698,13 +4735,13 @@ async function importNbItExcelFile(file) {
     )).length;
 
     const confirmed = await showCustomConfirm(
-        `Tìm thấy ${parsed.entries.length} lịch hợp lệ thuộc ${parsed.monthSections} tháng, áp dụng cho năm ${parsed.years.join(', ')}.<br>` +
+        `Tìm thấy ${parsed.entries.length} lịch hợp lệ trong ${parsed.periods.length} tháng (${parsed.monthSections} khu vực lịch), áp dụng cho năm ${parsed.years.join(', ')}.<br>` +
         `Sẽ thay thế toàn bộ lịch trong ${parsed.periods.map(period => {
             const [year, month] = period.split('-');
             return `${month}/${year}`;
         }).join(', ')}; ảnh hưởng ${replacedCount} mục lịch đang có.` +
         '<br>Các lịch kéo dài ra ngoài những tháng này sẽ được giữ lại phần ngày còn lại.' +
-        `${parsed.duplicateFileCells ? `<br>Bỏ qua ${parsed.duplicateFileCells} ô trùng trong file.` : ''}` +
+        `${parsed.duplicateFileCells ? `<br>Đã gộp ${parsed.duplicateFileCells} lịch trùng hệt nhau trong file.` : ''}` +
         `${parsed.unknownEmployeeRows ? `<br>Không khớp ${parsed.unknownEmployeeRows} dòng mã nhân viên.` : ''}<br>` +
         'Tiếp tục nhập?'
     );
@@ -4766,7 +4803,7 @@ async function importNbItExcelFile(file) {
     if (userId !== getCurrentUserId()) throw new Error('Tài khoản đã thay đổi. Vui lòng tải lại lịch.');
     await loadNbItSchedule();
     await showCustomAlert(`Đã thay thế lịch trong ${parsed.periods.length} tháng; thêm ${entriesToImport.length} lịch và cập nhật ${replacedCountAfterConfirmation} mục lịch cũ.` +
-        `${parsed.duplicateFileCells ? ` Bỏ qua ${parsed.duplicateFileCells} ô trùng trong file.` : ''}` +
+        `${parsed.duplicateFileCells ? ` Đã gộp ${parsed.duplicateFileCells} lịch trùng hệt nhau trong file.` : ''}` +
         `${parsed.unknownEmployeeRows ? ` Không khớp ${parsed.unknownEmployeeRows} dòng mã nhân viên.` : ''}`);
 }
 
