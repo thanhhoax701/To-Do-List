@@ -7191,6 +7191,13 @@ html.equipment-log-open body {
     white-space: normal;
 }
 
+.equipment-log-image-url,
+.realtime-image-link-preview {
+    display: block;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
 .equipment-log-table-image {
     display: block;
     width: 100%;
@@ -7441,6 +7448,42 @@ html.equipment-log-open body {
     border: 1px solid #dbe3eb;
     border-radius: 5px;
     object-fit: contain;
+}
+
+.realtime-image-preview-wrap {
+    display: flex;
+    max-width: 100%;
+    align-items: flex-start;
+    gap: 6px;
+}
+
+.realtime-image-link-preview {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.realtime-image-link-preview[hidden],
+.realtime-image-clear[hidden] {
+    display: none;
+}
+
+.realtime-image-clear {
+    display: inline-grid;
+    width: 25px;
+    height: 25px;
+    flex: 0 0 25px;
+    place-items: center;
+    padding: 0;
+    border: 1px solid #efb4b4;
+    border-radius: 50%;
+    background: #fff;
+    color: #b42318;
+    font: 700 19px/1 Arial, sans-serif;
+    cursor: pointer;
+}
+
+.realtime-image-clear:hover {
+    background: #fff1f0;
 }
 
 .equipment-log-form input,

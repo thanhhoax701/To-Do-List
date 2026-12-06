@@ -450,7 +450,10 @@
                             <input class="realtime-image-url" type="text" name="senderImage" maxlength="2048" autocomplete="off" inputmode="url" spellcheck="false" placeholder="Dán liên kết ảnh (https://...)" aria-label="Liên kết hình ảnh gửi">
                             <input class="realtime-image-file" type="file" accept="image/*" aria-label="Tải hình ảnh gửi lên">
                             <span class="realtime-image-hint">Tải ảnh lên, dán ảnh (Ctrl+V) hoặc dán liên kết trực tiếp đến ảnh</span>
-                            <img class="realtime-image-preview" alt="Xem trước hình ảnh gửi" hidden>
+                            <div class="realtime-image-preview-wrap">
+                                <img class="realtime-image-preview" alt="Xem trước hình ảnh gửi" hidden>
+                                <button type="button" class="realtime-image-clear" aria-label="Xóa hình ảnh gửi" title="Xóa ảnh hoặc liên kết" hidden>&times;</button>
+                            </div>
                         </div>
                         <label>Trạng thái gửi
                             <select name="senderStatus">
@@ -473,7 +476,10 @@
                             <input class="realtime-image-url" type="text" name="recipientImage" maxlength="2048" autocomplete="off" inputmode="url" spellcheck="false" placeholder="Dán liên kết ảnh (https://...)" aria-label="Liên kết hình ảnh nhận">
                             <input class="realtime-image-file" type="file" accept="image/*" aria-label="Tải hình ảnh nhận lên">
                             <span class="realtime-image-hint">Tải ảnh lên, dán ảnh (Ctrl+V) hoặc dán liên kết trực tiếp đến ảnh</span>
-                            <img class="realtime-image-preview" alt="Xem trước hình ảnh nhận" hidden>
+                            <div class="realtime-image-preview-wrap">
+                                <img class="realtime-image-preview" alt="Xem trước hình ảnh nhận" hidden>
+                                <button type="button" class="realtime-image-clear" aria-label="Xóa hình ảnh nhận" title="Xóa ảnh hoặc liên kết" hidden>&times;</button>
+                            </div>
                         </div>
                         <label>Trạng thái nhận
                             <select name="recipientStatus">
@@ -601,7 +607,10 @@
                             <input type="hidden" name="illustrationImage">
                             <input class="realtime-image-file" type="file" accept="image/*" aria-label="Chọn hình ảnh minh họa">
                             <span class="realtime-image-hint">Chọn ảnh hoặc bấm vào đây rồi dán ảnh (Ctrl+V)</span>
-                            <img class="realtime-image-preview" alt="Xem trước hình ảnh minh họa" hidden>
+                            <div class="realtime-image-preview-wrap">
+                                <img class="realtime-image-preview" alt="Xem trước hình ảnh minh họa" hidden>
+                                <button type="button" class="realtime-image-clear" aria-label="Xóa hình ảnh minh họa" title="Xóa ảnh hoặc liên kết" hidden>&times;</button>
+                            </div>
                         </div>
                         <label>Người nhận phiếu đề xuất (thành viên IT)
                             <input type="text" name="recipient" maxlength="180" autocomplete="off" placeholder="Chọn thành viên IT" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="equipmentProposalRecipientList">
@@ -614,7 +623,10 @@
                             <input type="hidden" name="approvalImage">
                             <input class="realtime-image-file" type="file" accept="image/*" aria-label="Chọn hình ảnh duyệt">
                             <span class="realtime-image-hint">Chọn ảnh hoặc bấm vào đây rồi dán ảnh (Ctrl+V)</span>
-                            <img class="realtime-image-preview" alt="Xem trước hình ảnh duyệt" hidden>
+                            <div class="realtime-image-preview-wrap">
+                                <img class="realtime-image-preview" alt="Xem trước hình ảnh duyệt" hidden>
+                                <button type="button" class="realtime-image-clear" aria-label="Xóa hình ảnh duyệt" title="Xóa ảnh hoặc liên kết" hidden>&times;</button>
+                            </div>
                         </div>
                         <label>Gửi lại PNS
                             <select name="resendToPns">
@@ -630,7 +642,10 @@
                             <input type="hidden" name="resendImage">
                             <input class="realtime-image-file" type="file" accept="image/*" aria-label="Chọn hình ảnh gửi lại PNS">
                             <span class="realtime-image-hint">Chọn ảnh hoặc bấm vào đây rồi dán ảnh (Ctrl+V)</span>
-                            <img class="realtime-image-preview" alt="Xem trước hình ảnh gửi lại PNS" hidden>
+                            <div class="realtime-image-preview-wrap">
+                                <img class="realtime-image-preview" alt="Xem trước hình ảnh gửi lại PNS" hidden>
+                                <button type="button" class="realtime-image-clear" aria-label="Xóa hình ảnh gửi lại PNS" title="Xóa ảnh hoặc liên kết" hidden>&times;</button>
+                            </div>
                         </div>
                         <label>Thời gian nhận CCDC<input type="date" name="equipmentReceivedTime"></label>
                         <div class="realtime-image-field" data-image-field="equipmentImage" tabindex="0" role="group" aria-label="Hình ảnh CCDC">
@@ -638,7 +653,10 @@
                             <input type="hidden" name="equipmentImage">
                             <input class="realtime-image-file" type="file" accept="image/*" aria-label="Chọn hình ảnh CCDC">
                             <span class="realtime-image-hint">Chọn ảnh hoặc bấm vào đây rồi dán ảnh (Ctrl+V)</span>
-                            <img class="realtime-image-preview" alt="Xem trước hình ảnh CCDC" hidden>
+                            <div class="realtime-image-preview-wrap">
+                                <img class="realtime-image-preview" alt="Xem trước hình ảnh CCDC" hidden>
+                                <button type="button" class="realtime-image-clear" aria-label="Xóa hình ảnh CCDC" title="Xóa ảnh hoặc liên kết" hidden>&times;</button>
+                            </div>
                         </div>
                         <label>Trạng thái
                             <select name="status">

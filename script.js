@@ -1,10 +1,9 @@
 // ========== NHẬP FIREBASE ==========
 // Nhập Firebase Realtime Database và các hàm cần thiết để thao tác với database
-import { auth, db, storage, functions } from "./firebase.js";
+import { auth, db, storage } from "./firebase.js";
 import { isSignInWithEmailLink, sendSignInLinkToEmail, signInWithEmailLink, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 import { ref, push, onValue, remove, update, get, set, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 import { ref as firebaseStorageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-storage.js";
-import { httpsCallable } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-functions.js";
 import { recordSuccessfulLogin } from "./login-log.js";
 
 /* ========== DOM ELEMENTS ========== */
@@ -9861,6 +9860,7 @@ let equipmentLogPage = 1;
 let equipmentLogRecords = [];
 let equipmentRecipientConditionCustomized = false;
 let equipmentRecipientEquipmentCustomized = false;
+let equipmentRecipientImageCustomized = false;
 
 function syncEquipmentLogStatusSelect(select) {
     const style = equipmentLogStatusStyles[select.value];
@@ -9889,13 +9889,29 @@ function createEquipmentLogActionButtons(record) {
     return actions;
 }
 
+function getEquipmentLogImageValue(record, field) {
+    const value = record[field];
+    if (
+        field === 'recipientImage' &&
+        !value &&
+        record.recipientImageOverride !== true
+    ) {
+        return record.senderImage || '';
+    }
+    return value || '';
+}
+
 function appendEquipmentLogCardField(container, field, record) {
     const item = document.createElement('div');
     item.className = 'equipment-log-card-detail';
     const label = document.createElement('dt');
     label.textContent = equipmentLogFieldLabels[field];
     const value = document.createElement('dd');
-    const fieldValue = String(record[field] || '');
+    const fieldValue = String(
+        field === 'senderImage' || field === 'recipientImage'
+            ? getEquipmentLogImageValue(record, field)
+            : record[field] || ''
+    );
     if (field === 'senderImage' || field === 'recipientImage') {
         const imageLink = createImageLink(fieldValue, 'equipment-log-card-image');
         if (imageLink) value.appendChild(imageLink);
@@ -9984,67 +10000,6 @@ const equipmentSenderConditionInput = equipmentLogForm.elements.namedItem('sende
 const equipmentRecipientConditionInput = equipmentLogForm.elements.namedItem('recipientCondition');
 const equipmentRecipientUnitInput = equipmentLogForm.elements.namedItem('recipientUnit');
 const equipmentRecipientNameInput = equipmentLogForm.elements.namedItem('recipientName');
-const resolveImgBbImageUrlCallable = httpsCallable(functions, 'resolveImgBbImageUrl');
-const imgBbImageUrlCache = new Map();
-
-function isImgBbShareUrl(value) {
-    try {
-        const url = new URL(value);
-        return url.protocol === 'https:' &&
-            (url.hostname === 'ibb.co' || url.hostname === 'www.ibb.co') &&
-            /^\/[A-Za-z0-9]+\/?$/.test(url.pathname);
-    } catch (error) {
-        return false;
-    }
-}
-
-function resolveImgBbImageUrl(value) {
-    if (!imgBbImageUrlCache.has(value)) {
-        const resolution = resolveImgBbImageUrlCallable({ url: value })
-            .then(result => {
-                const imageUrl = result.data?.url;
-                let parsedImageUrl;
-                try {
-                    parsedImageUrl = new URL(imageUrl);
-                } catch (error) {
-                    throw new Error('ImgBB không trả về liên kết ảnh hợp lệ.');
-                }
-                if (parsedImageUrl.protocol !== 'https:' || parsedImageUrl.hostname !== 'i.ibb.co') {
-                    throw new Error('ImgBB không trả về liên kết ảnh an toàn.');
-                }
-                return imageUrl;
-            })
-            .catch(error => {
-                imgBbImageUrlCache.delete(value);
-                throw error;
-            });
-        imgBbImageUrlCache.set(value, resolution);
-    }
-    return imgBbImageUrlCache.get(value);
-}
-
-function loadEquipmentImage(image, source, onResolved = () => {}) {
-    image.dataset.requestedSource = source;
-    image.onerror = () => {
-        image.onerror = null;
-        if (!isImgBbShareUrl(source)) return;
-        void resolveImgBbImageUrl(source)
-            .then(imageUrl => {
-                if (image.dataset.requestedSource !== source) return;
-                onResolved(imageUrl);
-                image.dataset.requestedSource = imageUrl;
-                image.src = imageUrl;
-            })
-            .catch(error => {
-                if (image.dataset.requestedSource !== source) return;
-                image.alt = error?.code === 'functions/not-found'
-                    ? 'Chưa triển khai Function phân giải ImgBB. Bấm để mở liên kết gốc.'
-                    : 'Không thể phân giải ảnh tự động. Bấm để mở liên kết gốc.';
-                console.error('Không thể phân giải liên kết ảnh ImgBB:', error);
-            });
-    };
-    image.src = source;
-}
 
 function createImageLink(value, imageClassName) {
     if (!isImageSource(value)) return null;
@@ -10053,14 +10008,17 @@ function createImageLink(value, imageClassName) {
         link.href = value;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
+        if (!isDirectImageSource(value)) {
+            link.className = 'equipment-log-image-url';
+            link.textContent = value;
+            return link;
+        }
         link.dataset.imageViewer = 'true';
         const image = document.createElement('img');
         image.className = imageClassName;
         image.alt = 'Hình ảnh thiết bị';
         image.loading = 'lazy';
-        loadEquipmentImage(image, value, imageUrl => {
-            link.href = imageUrl;
-        });
+        image.src = value;
         link.appendChild(image);
         return link;
     } catch (error) {
@@ -10074,6 +10032,18 @@ function isImageSource(value) {
     try {
         const url = new URL(value);
         return url.protocol === 'http:' || url.protocol === 'https:';
+    } catch (error) {
+        return false;
+    }
+}
+
+function isDirectImageSource(value) {
+    if (/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(value)) return true;
+    try {
+        const url = new URL(value);
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+        return url.hostname === 'i.ibb.co' ||
+            /\.(?:avif|bmp|gif|jpe?g|png|svg|webp)$/i.test(url.pathname);
     } catch (error) {
         return false;
     }
@@ -10097,9 +10067,7 @@ function openEquipmentLogImageViewerFromEvent(event) {
     if (!imageLink) return;
     event.preventDefault();
     equipmentLogImageViewerTrigger = imageLink;
-    loadEquipmentImage(equipmentLogImageViewerImage, imageLink.href, imageUrl => {
-        imageLink.href = imageUrl;
-    });
+    equipmentLogImageViewerImage.src = imageLink.href;
     equipmentLogImageViewer.classList.add('show');
     equipmentLogImageViewer.setAttribute('aria-hidden', 'false');
     equipmentLogImageViewerClose.focus();
@@ -10116,13 +10084,24 @@ function setImagePreview(field, value) {
     const container = document.querySelector(`[data-image-field="${field}"]`);
     const preview = container?.querySelector('.realtime-image-preview');
     if (!container || !preview) return;
+    const clearButton = container.querySelector('.realtime-image-clear');
+    let linkPreview = container.querySelector('.realtime-image-link-preview');
+    if (!linkPreview) {
+        linkPreview = document.createElement('a');
+        linkPreview.className = 'realtime-image-link-preview';
+        linkPreview.target = '_blank';
+        linkPreview.rel = 'noopener noreferrer';
+        preview.before(linkPreview);
+    }
     if (container.dataset.previewObjectUrl) {
         URL.revokeObjectURL(container.dataset.previewObjectUrl);
         delete container.dataset.previewObjectUrl;
     }
     if (!value) {
-        preview.onerror = null;
-        delete preview.dataset.requestedSource;
+        if (clearButton) clearButton.hidden = true;
+        linkPreview.hidden = true;
+        linkPreview.removeAttribute('href');
+        linkPreview.textContent = '';
         preview.removeAttribute('src');
         preview.hidden = true;
         return;
@@ -10130,6 +10109,19 @@ function setImagePreview(field, value) {
     const objectUrl = value instanceof File ? URL.createObjectURL(value) : '';
     const src = objectUrl || value;
     if (!objectUrl && !isImageSource(src)) {
+        if (clearButton) clearButton.hidden = false;
+        linkPreview.hidden = true;
+        linkPreview.removeAttribute('href');
+        linkPreview.textContent = '';
+        preview.removeAttribute('src');
+        preview.hidden = true;
+        return;
+    }
+    if (!objectUrl && !isDirectImageSource(src)) {
+        if (clearButton) clearButton.hidden = false;
+        linkPreview.href = src;
+        linkPreview.textContent = src;
+        linkPreview.hidden = false;
         preview.removeAttribute('src');
         preview.hidden = true;
         return;
@@ -10137,11 +10129,26 @@ function setImagePreview(field, value) {
     if (objectUrl) {
         container.dataset.previewObjectUrl = objectUrl;
     }
-    loadEquipmentImage(preview, src, imageUrl => {
-        const urlInput = container.querySelector('.realtime-image-url');
-        if (urlInput && urlInput.value.trim() === src) urlInput.value = imageUrl;
-    });
+    if (clearButton) clearButton.hidden = false;
+    linkPreview.hidden = true;
+    preview.src = src;
     preview.hidden = false;
+}
+
+function copySenderImageToRecipient() {
+    if (equipmentRecipientImageCustomized) return;
+    const senderUrlInput = equipmentLogForm.elements.namedItem('senderImage');
+    const recipientUrlInput = equipmentLogForm.elements.namedItem('recipientImage');
+    const senderFile = realtimeImageFiles.get('senderImage');
+    if (senderFile) {
+        realtimeImageFiles.set('recipientImage', senderFile);
+        recipientUrlInput.value = '';
+        setImagePreview('recipientImage', senderFile);
+        return;
+    }
+    realtimeImageFiles.delete('recipientImage');
+    recipientUrlInput.value = senderUrlInput.value.trim();
+    setImagePreview('recipientImage', recipientUrlInput.value);
 }
 
 async function compressImageForRealtimeDatabase(file) {
@@ -10202,16 +10209,19 @@ async function selectRealtimeImage(field, file) {
         await showCustomAlert('Ảnh không được vượt quá 10 MB.');
         return;
     }
+    if (field === 'recipientImage') equipmentRecipientImageCustomized = true;
     const urlInput = document.querySelector(`[data-image-field="${field}"] .realtime-image-url`);
     if (urlInput) urlInput.value = '';
     realtimeImageFiles.set(field, file);
     setImagePreview(field, file);
+    if (field === 'senderImage') copySenderImageToRecipient();
 }
 
 document.querySelectorAll('.realtime-image-field').forEach(container => {
     const field = container.dataset.imageField;
     const fileInput = container.querySelector('.realtime-image-file');
     const urlInput = container.querySelector('.realtime-image-url');
+    const clearButton = container.querySelector('.realtime-image-clear');
     container.addEventListener('click', event => {
         if (event.target !== fileInput && event.target !== urlInput) container.focus();
     });
@@ -10226,8 +10236,30 @@ document.querySelectorAll('.realtime-image-field').forEach(container => {
             realtimeImageFiles.delete(field);
             fileInput.value = '';
             setImagePreview(field, urlInput.value.trim());
+            if (field === 'recipientImage') {
+                const senderUrl = equipmentLogForm.elements.namedItem('senderImage').value.trim();
+                equipmentRecipientImageCustomized =
+                    Boolean(realtimeImageFiles.get('senderImage')) || urlInput.value.trim() !== senderUrl;
+            } else if (field === 'senderImage') {
+                copySenderImageToRecipient();
+            }
         });
     }
+    clearButton?.addEventListener('click', event => {
+        event.stopPropagation();
+        realtimeImageFiles.delete(field);
+        fileInput.value = '';
+        if (urlInput) urlInput.value = '';
+        setImagePreview(field, '');
+        if (field === 'recipientImage') {
+            equipmentRecipientImageCustomized = Boolean(
+                realtimeImageFiles.get('senderImage') ||
+                equipmentLogForm.elements.namedItem('senderImage').value.trim()
+            );
+        } else if (field === 'senderImage') {
+            copySenderImageToRecipient();
+        }
+    });
     container.addEventListener('paste', event => {
         const imageItem = Array.from(event.clipboardData?.items || [])
             .find(item => item.type.startsWith('image/'));
@@ -10285,12 +10317,21 @@ function openEquipmentLogEditor(record = null, isDuplicate = false) {
     realtimeImageFiles.clear();
     form.elements.namedItem('id').value = isDuplicate ? '' : (record?.id || '');
     form.elements.namedItem('date').value = record?.date || getTodayString();
+    const senderImage = record?.senderImage || '';
+    equipmentRecipientImageCustomized = Boolean(
+        record?.recipientImageOverride === true ||
+        (record?.recipientImage && record.recipientImage !== senderImage)
+    );
+    const recipientImage = equipmentRecipientImageCustomized
+        ? record?.recipientImage || ''
+        : senderImage;
     equipmentLogFields.slice(1).forEach(field => {
-        form.elements.namedItem(field).value = record?.[field] || '';
+        form.elements.namedItem(field).value = field === 'recipientImage'
+            ? recipientImage
+            : (record?.[field] || '');
     });
-    ['senderImage', 'recipientImage'].forEach(field => {
-        setImagePreview(field, record?.[field] || '');
-    });
+    setImagePreview('senderImage', senderImage);
+    setImagePreview('recipientImage', recipientImage);
     form.elements.namedItem('senderUnit').value = record?.senderUnit || 'Bộ phận IT';
     equipmentRecipientEquipmentCustomized = Boolean(
         record?.recipientEquipment && record.recipientEquipment !== record.senderEquipment
@@ -10334,7 +10375,11 @@ function returnToEquipmentLog() {
 
 function appendEquipmentLogCell(row, field, record) {
     const cell = document.createElement('td');
-    const value = String(record[field] || '');
+    const value = String(
+        field === 'senderImage' || field === 'recipientImage'
+            ? getEquipmentLogImageValue(record, field)
+            : record[field] || ''
+    );
     if (!value) {
         cell.textContent = '—';
         row.appendChild(cell);
@@ -10640,6 +10685,7 @@ document.getElementById('equipmentLogForm')?.addEventListener('submit', async ev
     equipmentLogFields.forEach(field => {
         record[field] = String(form.elements.namedItem(field).value || '').trim();
     });
+    record.recipientImageOverride = equipmentRecipientImageCustomized;
     for (const field of ['senderImage', 'recipientImage']) {
         if (record[field] && !isImageSource(record[field])) {
             await showCustomAlert(`Liên kết “${equipmentLogFieldLabels[field]}” phải bắt đầu bằng http:// hoặc https://.`);
@@ -11036,6 +11082,9 @@ function parseEquipmentLogExcel(workbook) {
                 equipmentLogImportImageFields.includes(field)
             );
         });
+        if (!record.recipientImage && record.senderImage) {
+            record.recipientImage = record.senderImage;
+        }
         records.push(record);
     }
     if (!records.length) throw new Error('Sheet không có dòng dữ liệu nhật ký thiết bị để nhập.');
