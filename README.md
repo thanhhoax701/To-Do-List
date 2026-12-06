@@ -10,8 +10,9 @@
 - **Firebase JavaScript SDK 10.7.1**:
   - **Realtime Database**: lưu dữ liệu ứng dụng và nhật ký.
   - **Cloud Storage**: lưu trữ tệp.
+- **Firebase Cloud Functions (Node.js 20)**: phân giải link chia sẻ ImgBB sang URL ảnh trực tiếp.
 - **SheetJS (xlsx 0.18.5)** và **ExcelJS (4.4.0)**: hỗ trợ xử lý bảng tính Excel.
-- Thư viện Firebase và Excel được tải từ CDN; dự án hiện không có bước build hoặc manifest quản lý package.
+- Thư viện Firebase và Excel phía trình duyệt được tải từ CDN; mã nguồn trang web không có bước build.
 
 ## Tính năng chính
 
@@ -23,6 +24,8 @@
 - Admin có thể sắp xếp thứ tự công việc trong danh sách từng ngày; thứ tự được lưu trên Firebase.
 - Trang quản trị để quản lý người dùng, công việc và xem nhật ký chỉnh sửa/đăng nhập. Nhật ký chỉnh sửa ghi nhận các thao tác công việc phát sinh từ khi tính năng được triển khai.
 - Hỗ trợ xử lý dữ liệu bảng tính Excel.
+- Nhật ký thiết bị có thể nhập ảnh từ hyperlink hoặc công thức `HYPERLINK()` trong Excel; khi thêm/sửa nhật ký có thể tải ảnh, dán ảnh hoặc dán URL ảnh trực tiếp.
+- Link trang chia sẻ ImgBB (`ibb.co/...`) được phân giải bằng Firebase Function giới hạn domain và hiển thị bằng URL ảnh gốc. Triển khai hàm bằng `firebase deploy --only functions:resolveImgBbImageUrl --project YOUR_FIREBASE_PROJECT_ID`; Cloud Functions có thể yêu cầu bật billing.
 - Lịch NB - IT nhận diện mã `TL` (trực lễ) khi nhập Excel và hiển thị riêng trên lịch.
 
 ## Cấu trúc thư mục
@@ -34,6 +37,8 @@
 | `script.js` | Logic ứng dụng chính và thao tác dữ liệu. |
 | `firebase.js` | Khởi tạo Firebase và xuất các dịch vụ được sử dụng. |
 | `login-log.js` | Ghi nhật ký đăng nhập lên Firebase. |
+| `functions/index.js` | Cloud Function giới hạn link đầu vào ở domain ImgBB để đổi share link thành direct image URL. |
+| `functions/package.json` | Khai báo môi trường Node.js và dependency của Cloud Functions. |
 | `admin/index.html` | Giao diện quản trị. |
 | `admin/admin.css` | Kiểu giao diện quản trị. |
 | `admin/admin.js` | Logic quản trị và thao tác dữ liệu. |
@@ -51,12 +56,16 @@
    ```powershell
    firebase deploy --only database --project YOUR_FIREBASE_PROJECT_ID
    ```
-5. Trong **Authentication → Settings → Authorized domains**, thêm domain nơi triển khai ứng dụng (ví dụ `localhost` khi chạy local).
-6. Mở ứng dụng từ máy chủ web hoặc HTTPS; không mở trực tiếp bằng `file://` vì ứng dụng sử dụng ES modules.
-7. Truy cập `index.html` để dùng ứng dụng chính; trang quản trị chỉ dành cho Super Admin ở `admin/index.html`.
-8. Super Admin có thể xóa nhật ký đăng nhập và nhật ký chỉnh sửa theo ngày hiện tại, tuần hiện tại (Thứ Hai–Chủ Nhật), tháng hiện tại theo giờ Việt Nam hoặc xóa toàn bộ. Thao tác yêu cầu xác nhận và chỉ hoạt động khi Rules mới trong `database.rules.json` đã được triển khai.
+5. Để hiển thị link trang chia sẻ ImgBB (`ibb.co/...`), triển khai Cloud Function. Cloud Functions có thể yêu cầu bật billing cho Firebase project:
+   ```powershell
+   firebase deploy --only functions:resolveImgBbImageUrl --project YOUR_FIREBASE_PROJECT_ID
+   ```
+6. Trong **Authentication → Settings → Authorized domains**, thêm domain nơi triển khai ứng dụng (ví dụ `localhost` khi chạy local).
+7. Mở ứng dụng từ máy chủ web hoặc HTTPS; không mở trực tiếp bằng `file://` vì ứng dụng sử dụng ES modules.
+8. Truy cập `index.html` để dùng ứng dụng chính; trang quản trị chỉ dành cho Super Admin ở `admin/index.html`.
+9. Super Admin có thể xóa nhật ký đăng nhập và nhật ký chỉnh sửa theo ngày hiện tại, tuần hiện tại (Thứ Hai–Chủ Nhật), tháng hiện tại theo giờ Việt Nam hoặc xóa toàn bộ. Thao tác yêu cầu xác nhận và chỉ hoạt động khi Rules mới trong `database.rules.json` đã được triển khai.
 
-Ứng dụng không có lệnh `npm run` hoặc bước build được cấu hình trong repository. Cần có kết nối Internet để tải Firebase SDK và các thư viện Excel từ CDN.
+Phần giao diện web không có lệnh `npm run` hoặc bước build. Cloud Functions dùng dependency trong `functions/package.json`; cần cài bằng `npm install` trong thư mục `functions` trước khi triển khai. Cần có kết nối Internet để tải Firebase SDK và các thư viện Excel từ CDN.
 
 ## Lưu ý bảo mật
 

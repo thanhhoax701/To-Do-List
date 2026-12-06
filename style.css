@@ -7407,6 +7407,26 @@ html.equipment-log-open body {
     font-weight: 400;
 }
 
+.equipment-log-form .realtime-image-url {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 34px;
+    padding: 6px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #fff;
+    color: #334155;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 400;
+}
+
+.equipment-log-form .realtime-image-url:focus {
+    outline: 2px solid #6b9fce;
+    outline-offset: 1px;
+}
+
 .realtime-image-hint {
     color: #64748b;
     font-size: 11px;

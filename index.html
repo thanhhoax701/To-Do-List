@@ -447,9 +447,9 @@
                         <label>Tình trạng gửi<input type="text" name="senderCondition" maxlength="500"></label>
                         <div class="realtime-image-field" data-image-field="senderImage" tabindex="0" role="group" aria-label="Hình ảnh gửi">
                             <span class="realtime-image-label">Hình ảnh gửi</span>
-                            <input type="hidden" name="senderImage">
+                            <input class="realtime-image-url" type="text" name="senderImage" maxlength="2048" autocomplete="off" inputmode="url" spellcheck="false" placeholder="Dán liên kết ảnh (https://...)" aria-label="Liên kết hình ảnh gửi">
                             <input class="realtime-image-file" type="file" accept="image/*" aria-label="Tải hình ảnh gửi lên">
-                            <span class="realtime-image-hint">Chọn ảnh hoặc bấm vào đây rồi dán ảnh (Ctrl+V)</span>
+                            <span class="realtime-image-hint">Tải ảnh lên, dán ảnh (Ctrl+V) hoặc dán liên kết trực tiếp đến ảnh</span>
                             <img class="realtime-image-preview" alt="Xem trước hình ảnh gửi" hidden>
                         </div>
                         <label>Trạng thái gửi
@@ -470,9 +470,9 @@
                         <label>Tình trạng nhận<input type="text" name="recipientCondition" maxlength="500"></label>
                         <div class="realtime-image-field" data-image-field="recipientImage" tabindex="0" role="group" aria-label="Hình ảnh nhận">
                             <span class="realtime-image-label">Hình ảnh nhận</span>
-                            <input type="hidden" name="recipientImage">
+                            <input class="realtime-image-url" type="text" name="recipientImage" maxlength="2048" autocomplete="off" inputmode="url" spellcheck="false" placeholder="Dán liên kết ảnh (https://...)" aria-label="Liên kết hình ảnh nhận">
                             <input class="realtime-image-file" type="file" accept="image/*" aria-label="Tải hình ảnh nhận lên">
-                            <span class="realtime-image-hint">Chọn ảnh hoặc bấm vào đây rồi dán ảnh (Ctrl+V)</span>
+                            <span class="realtime-image-hint">Tải ảnh lên, dán ảnh (Ctrl+V) hoặc dán liên kết trực tiếp đến ảnh</span>
                             <img class="realtime-image-preview" alt="Xem trước hình ảnh nhận" hidden>
                         </div>
                         <label>Trạng thái nhận
