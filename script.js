@@ -4664,16 +4664,44 @@ function parseNbItExcelWorkbook(workbook, year, employees) {
     };
 }
 
-function nbItScheduleEntriesFromSnapshot(snapshot) {
+function nbItScheduleEntriesFromSnapshot(snapshot, employees = nbItEmployees) {
     const entries = [];
     if (!snapshot.exists()) return entries;
+    const employeesByKey = new Map();
+    const employeesByCode = new Map();
+    const employeesByName = new Map();
+    const addUniqueIndex = (index, key, employee) => {
+        if (!key) return;
+        if (index.has(key)) index.set(key, null);
+        else index.set(key, employee);
+    };
+    employees.forEach(employee => {
+        employeesByKey.set(employee.key, employee);
+        addUniqueIndex(employeesByCode, String(employee.code || '').replace(/\s+/g, '').toUpperCase(), employee);
+        addUniqueIndex(employeesByName, normalizeEmployeeText(employee.name || '').trim(), employee);
+    });
+
     snapshot.forEach(child => {
         const entry = child.val();
         const endDate = entry?.endDate || entry?.startDate;
         if (!entry || typeof entry !== 'object' ||
             !isValidYmd(entry.startDate) || !isValidYmd(endDate) ||
             endDate < entry.startDate || !['NB', 'NL', 'NP', 'TC', 'TL', 'HD'].includes(entry.kind)) return;
-        entries.push({ ...entry, id: child.key, endDate });
+        const code = String(entry.employeeCode || '').replace(/\s+/g, '').toUpperCase();
+        const name = normalizeEmployeeText(entry.employeeName || '').trim();
+        const employee = employeesByKey.get(entry.employeeKey) ||
+            (code ? employeesByCode.get(code) : null) ||
+            employeesByName.get(name);
+        entries.push({
+            ...entry,
+            ...(employee ? {
+                employeeKey: employee.key,
+                employeeCode: String(employee.code || entry.employeeCode || ''),
+                employeeName: String(employee.name || entry.employeeName || '')
+            } : {}),
+            id: child.key,
+            endDate
+        });
     });
     return entries;
 }
@@ -4753,7 +4781,7 @@ async function importNbItExcelFile(file) {
         throw new Error(`File có ${parsed.conflictingFileCells} lịch chồng lấn nhưng nội dung khác nhau; chưa nhập để tránh làm sai lịch.${examples ? ` Ví dụ: ${examples}` : ''}`);
     }
 
-    const existingEntries = nbItScheduleEntriesFromSnapshot(schedulesSnapshot);
+    const existingEntries = nbItScheduleEntriesFromSnapshot(schedulesSnapshot, employees);
     const monthRanges = getNbItScheduleMonthRanges(parsed.periods);
     const replacedCount = existingEntries.filter(entry => monthRanges.some(range =>
         entry.startDate <= range.endDate && entry.endDate >= range.startDate
@@ -4860,17 +4888,7 @@ async function loadNbItSchedule() {
             employeeComparator(first, second)
         );
         renderNbItEmployeePicker(getSelectedNbItEmployeeKeys());
-        nbItEntries = [];
-        if (entriesSnapshot.exists()) {
-            entriesSnapshot.forEach(child => {
-                const entry = child.val();
-                if (!entry || typeof entry !== 'object' || !isValidYmd(entry.startDate) ||
-                    !isValidYmd(entry.endDate || entry.startDate) ||
-                    (entry.endDate || entry.startDate) < entry.startDate ||
-                    !['NB', 'NL', 'NP', 'TC', 'TL', 'HD'].includes(entry.kind)) return;
-                nbItEntries.push({ ...entry, id: child.key, endDate: entry.endDate || entry.startDate });
-            });
-        }
+        nbItEntries = nbItScheduleEntriesFromSnapshot(entriesSnapshot, nbItEmployees);
         updateNbItSelectionControls();
         renderNbItCalendar();
     } catch (error) {
@@ -6612,7 +6630,7 @@ async function deleteEmployee(employee) {
         await showCustomAlert('Bạn không có quyền xóa nhân viên.');
         return;
     }
-    if (!await showCustomConfirm('Bạn có chắc muốn xóa nhân viên này không?')) return;
+    if (!await showCustomConfirm('Bạn có chắc muốn xóa nhân viên này không? Lịch NB - IT của nhân viên sẽ được giữ lại và tự liên kết lại khi nhân viên được thêm lại với cùng mã.')) return;
     showLoading();
     try {
         await remove(employeesRef(employee.key));
@@ -6826,7 +6844,7 @@ function initializeEmployeeDirectory() {
             await showCustomAlert('Danh sách nhân viên hiện đang trống.');
             return;
         }
-        const confirmed = await showCustomConfirm(`Xóa toàn bộ ${employeeRecords.length} nhân viên? Thao tác này không thể hoàn tác.`);
+        const confirmed = await showCustomConfirm(`Xóa toàn bộ ${employeeRecords.length} nhân viên? Thao tác này không thể hoàn tác. Lịch NB - IT vẫn được giữ lại và tự liên kết lại khi tải danh sách nhân viên mới có cùng mã.`);
         if (!confirmed) return;
         showLoading();
         deleteAllEmployeesBtn.disabled = true;
@@ -12169,19 +12187,7 @@ nbItSaveSelectionBtn.addEventListener('click', async () => {
         if (!userId) throw new Error('Không xác định được tài khoản đang đăng nhập.');
         const freshSnapshot = await get(nbItScheduleRef());
         if (userId !== getCurrentUserId()) throw new Error('Tài khoản đã thay đổi. Vui lòng thử lại.');
-        const currentEntries = [];
-        if (freshSnapshot.exists()) {
-            freshSnapshot.forEach(child => {
-                const entry = child.val();
-                if (entry && typeof entry === 'object' && isValidYmd(entry.startDate)) {
-                    currentEntries.push({
-                        employeeKey: entry.employeeKey,
-                        startDate: entry.startDate,
-                        endDate: isValidYmd(entry.endDate) ? entry.endDate : entry.startDate
-                    });
-                }
-            });
-        }
+        const currentEntries = nbItScheduleEntriesFromSnapshot(freshSnapshot, nbItEmployees);
         const conflicts = [...nbItSelectedCells.values()].filter(selected =>
             currentEntries.some(entry =>
                 entry.employeeKey === selected.employeeKey &&
