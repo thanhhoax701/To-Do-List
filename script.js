@@ -4494,9 +4494,21 @@ function parseNbItExcelWorkbook(workbook, year, employees) {
     let conflictingFileCells = 0;
     const fileConflicts = [];
     let monthSections = 0;
+    let duplicateMonthSections = 0;
+    let skippedDuplicateMonthSections = 0;
     let matchedEmployeeRows = 0;
     const importedYears = new Set();
     const importedPeriods = new Set();
+    const periodSources = new Map();
+    const sheetMetadata = workbook.Workbook?.Sheets || [];
+    const activeTab = workbook.Workbook?.Views?.[0]?.activeTab;
+    const visibleSheetNames = workbook.SheetNames.filter((sheetName, index) =>
+        !sheetMetadata[index] || Number(sheetMetadata[index].Hidden || 0) === 0
+    );
+    const activeSheetName = Number.isInteger(activeTab) ? workbook.SheetNames[activeTab] : null;
+    const orderedSheetNames = activeSheetName && visibleSheetNames.includes(activeSheetName)
+        ? [activeSheetName, ...visibleSheetNames.filter(sheetName => sheetName !== activeSheetName)]
+        : visibleSheetNames;
     const addEntry = (employee, employeeName, marker, kind, startDate, endDate) => {
         const candidate = {
             employeeKey: employee.key,
@@ -4541,7 +4553,7 @@ function parseNbItExcelWorkbook(workbook, year, employees) {
         }
         entries.set(`${employee.key}|${startDate}`, candidate);
     };
-    workbook.SheetNames.forEach(sheetName => {
+    orderedSheetNames.forEach(sheetName => {
         const worksheet = workbook.Sheets[sheetName];
         if (!worksheet || !worksheet['!ref']) return;
         const sheetYearMatch = String(sheetName).match(/(?:^|[^0-9])(20\d{2})(?:$|[^0-9])/);
@@ -4560,9 +4572,19 @@ function parseNbItExcelWorkbook(workbook, year, employees) {
         }
 
         sections.forEach((section, sectionIndex) => {
+            const period = `${sheetYear}-${String(section.month).padStart(2, '0')}`;
+            if (periodSources.has(period)) {
+                duplicateMonthSections += 1;
+                if (periodSources.get(period) !== sheetName) {
+                    skippedDuplicateMonthSections += 1;
+                    return;
+                }
+            } else {
+                periodSources.set(period, sheetName);
+            }
             monthSections += 1;
             importedYears.add(sheetYear);
-            importedPeriods.add(`${sheetYear}-${String(section.month).padStart(2, '0')}`);
+            importedPeriods.add(period);
             const nextSectionRow = sections[sectionIndex + 1]?.rowIndex ?? range.e.r + 1;
             const dayHeaderRow = section.rowIndex + 1;
             const employeeStartRow = section.rowIndex + 4;
@@ -4633,6 +4655,9 @@ function parseNbItExcelWorkbook(workbook, year, employees) {
         conflictingFileCells,
         fileConflicts,
         monthSections,
+        duplicateMonthSections,
+        skippedDuplicateMonthSections,
+        ignoredHiddenSheets: workbook.SheetNames.length - visibleSheetNames.length,
         periods: [...importedPeriods].sort(),
         matchedEmployeeRows,
         years: [...importedYears].sort((first, second) => first - second)
@@ -4735,12 +4760,14 @@ async function importNbItExcelFile(file) {
     )).length;
 
     const confirmed = await showCustomConfirm(
-        `Tìm thấy ${parsed.entries.length} lịch hợp lệ trong ${parsed.periods.length} tháng (${parsed.monthSections} khu vực lịch), áp dụng cho năm ${parsed.years.join(', ')}.<br>` +
+        `Tìm thấy ${parsed.entries.length} lịch hợp lệ trong ${parsed.periods.length} tháng (${parsed.monthSections} khu vực được chọn), áp dụng cho năm ${parsed.years.join(', ')}.<br>` +
         `Sẽ thay thế toàn bộ lịch trong ${parsed.periods.map(period => {
             const [year, month] = period.split('-');
             return `${month}/${year}`;
         }).join(', ')}; ảnh hưởng ${replacedCount} mục lịch đang có.` +
         '<br>Các lịch kéo dài ra ngoài những tháng này sẽ được giữ lại phần ngày còn lại.' +
+        `${parsed.skippedDuplicateMonthSections ? `<br>Đã bỏ qua ${parsed.skippedDuplicateMonthSections} khu vực tháng trùng ở sheet khác, ưu tiên sheet đang mở.` : ''}` +
+        `${parsed.ignoredHiddenSheets ? `<br>Đã bỏ qua ${parsed.ignoredHiddenSheets} sheet ẩn.` : ''}` +
         `${parsed.duplicateFileCells ? `<br>Đã gộp ${parsed.duplicateFileCells} lịch trùng hệt nhau trong file.` : ''}` +
         `${parsed.unknownEmployeeRows ? `<br>Không khớp ${parsed.unknownEmployeeRows} dòng mã nhân viên.` : ''}<br>` +
         'Tiếp tục nhập?'
