@@ -7142,10 +7142,6 @@ html.equipment-log-open body {
     font-size: 12px;
 }
 
-.equipment-proposal-table {
-    min-width: 1900px;
-}
-
 .equipment-log-table th,
 .equipment-log-table td {
     padding: 4px;
@@ -7239,6 +7235,10 @@ html.equipment-log-open body {
     text-align: center;
 }
 
+.equipment-proposal-table {
+    display: none;
+}
+
 .equipment-log-image-viewer {
     display: none;
     position: fixed;
@@ -7314,6 +7314,11 @@ html.equipment-log-open body {
 .equipment-log-status.is-unprocessed {
     background: #ffe5a6;
     color: #795500;
+}
+
+.equipment-log-status.is-waiting-purchase {
+    background: #fff0c2;
+    color: #7a4b00;
 }
 
 .equipment-log-status.is-sending {
@@ -7679,6 +7684,155 @@ html.equipment-log-open body {
         padding: 24px 12px;
         color: #64748b;
         text-align: center;
+    }
+}
+
+.equipment-log-modal .equipment-log-table {
+    display: none;
+}
+
+.equipment-log-modal .equipment-log-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 14px;
+    padding: 2px;
+}
+
+.equipment-log-modal .equipment-log-card {
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid #e5eaf0;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 4px 14px rgba(25, 42, 62, .06);
+}
+
+.equipment-log-modal .equipment-log-card-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.equipment-log-modal .equipment-log-card-statuses {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.equipment-log-modal .equipment-log-card-date {
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.equipment-log-modal .equipment-log-card-heading .equipment-log-status {
+    font-size: 11px;
+}
+
+.equipment-log-modal .equipment-log-card-title {
+    margin: 10px 0 12px;
+    color: #172b43;
+    font-size: 17px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.equipment-log-modal .equipment-log-card-field {
+    display: grid;
+    grid-template-columns: minmax(120px, 26%) minmax(0, 1fr);
+    gap: 8px;
+    min-width: 0;
+    margin-top: 9px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.equipment-log-modal .equipment-log-card-field-label,
+.equipment-log-modal .equipment-log-card-detail dt {
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.equipment-log-modal .equipment-log-card-field-value,
+.equipment-log-modal .equipment-log-card-detail dd {
+    min-width: 0;
+    margin: 0;
+    color: #263442;
+    font-size: 13px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.equipment-log-modal .equipment-log-card-details {
+    margin-top: 12px;
+    border-top: 1px solid #edf0f4;
+}
+
+.equipment-log-modal .equipment-log-card-details summary {
+    padding: 10px 0 2px;
+    color: #1762a5;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.equipment-log-modal .equipment-log-card-detail-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 16px;
+    margin: 0;
+    padding: 0 0 8px;
+}
+
+.equipment-log-modal .equipment-log-card-detail {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    min-width: 0;
+    padding: 9px 0;
+    border-top: 1px solid #edf0f4;
+    overflow-wrap: anywhere;
+}
+
+.equipment-log-modal .equipment-log-card-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #edf0f4;
+}
+
+.equipment-log-modal .equipment-log-card-actions button {
+    width: 36px;
+    height: 36px;
+    flex-basis: 36px;
+    border: 1px solid #dfe5ec;
+    border-radius: 9px;
+    background: #fff;
+    font-size: 16px;
+}
+
+.equipment-log-modal .equipment-log-card-empty {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 24px 12px;
+    color: #64748b;
+    text-align: center;
+}
+
+@media (max-width: 700px) {
+    .equipment-log-modal .equipment-log-cards {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .equipment-log-modal .equipment-log-card-detail-list {
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 

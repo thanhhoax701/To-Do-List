@@ -9991,7 +9991,7 @@ const equipmentLogStatusStyles = {
     'ĐÃ NHẬN': { className: 'is-received', background: '#1762ad', color: '#fff' },
     'CHẬM TIẾN ĐỘ': { className: 'is-delayed', background: '#e2e3e5', color: '#555b61' }
 };
-const equipmentLogMobilePrimaryFields = [
+const equipmentLogCardPrimaryFields = [
     'senderUnit',
     'senderName',
     'recipientUnit',
@@ -10113,7 +10113,7 @@ function appendEquipmentLogCard(container, record) {
     title.textContent = `${record.senderEquipment || 'Thiết bị gửi'} → ${record.recipientEquipment || 'Thiết bị nhận'}`;
 
     const primaryFields = document.createElement('div');
-    equipmentLogMobilePrimaryFields.forEach(field => {
+    equipmentLogCardPrimaryFields.forEach(field => {
         const item = document.createElement('div');
         item.className = 'equipment-log-card-field';
         const label = document.createElement('span');
@@ -10129,7 +10129,10 @@ function appendEquipmentLogCard(container, record) {
     const details = document.createElement('details');
     details.className = 'equipment-log-card-details';
     const summary = document.createElement('summary');
-    summary.textContent = 'Xem thêm thông tin';
+    summary.textContent = 'Xem thêm';
+    details.addEventListener('toggle', () => {
+        summary.textContent = details.open ? 'Thu gọn' : 'Xem thêm';
+    });
     const detailList = document.createElement('dl');
     detailList.className = 'equipment-log-card-detail-list';
     equipmentLogFields.forEach(field => {
@@ -10139,7 +10142,7 @@ function appendEquipmentLogCard(container, record) {
             field === 'recipientEquipment' ||
             field === 'senderStatus' ||
             field === 'recipientStatus' ||
-            equipmentLogMobilePrimaryFields.includes(field)
+            equipmentLogCardPrimaryFields.includes(field)
         ) return;
         appendEquipmentLogCardField(detailList, field, record);
     });
@@ -10951,6 +10954,7 @@ const equipmentProposalStatusClasses = {
     'CHƯA GỬI': 'is-unprocessed',
     'ĐANG GỬI': 'is-processing',
     'ĐÃ GỬI': 'is-sent',
+    'CHỜ MUA CCDC / SỬA CHỮA': 'is-waiting-purchase',
     'ĐÃ NHẬN CCDC': 'is-received',
     'ĐÃ CHUYỂN CHO CH/PB': 'is-sent',
     'ĐÃ HỦY ĐỀ XUẤT': 'is-delayed'
@@ -11662,15 +11666,16 @@ function appendEquipmentProposalCard(container, record, number) {
     title.className = 'equipment-log-card-title';
     title.textContent = record.itemName || 'Phiếu đề xuất CCDC';
     const primaryFields = document.createElement('div');
-    ['unit', 'proposer', 'recipient'].forEach(field => {
+    ['unit', 'proposer', 'reason'].forEach(field => {
         const item = document.createElement('div');
         item.className = 'equipment-log-card-field';
+        if (field === 'reason') item.classList.add('equipment-log-card-reason');
         const label = document.createElement('span');
         label.className = 'equipment-log-card-field-label';
         label.textContent = equipmentProposalFieldLabels[field];
         const value = document.createElement('span');
         value.className = 'equipment-log-card-field-value';
-        value.textContent = record[field] || '—';
+        appendEquipmentProposalValue(value, field, record, true);
         item.append(label, value);
         primaryFields.appendChild(item);
     });
@@ -11678,11 +11683,14 @@ function appendEquipmentProposalCard(container, record, number) {
     const details = document.createElement('details');
     details.className = 'equipment-log-card-details';
     const summary = document.createElement('summary');
-    summary.textContent = 'Xem thêm thông tin';
+    summary.textContent = 'Xem thêm';
+    details.addEventListener('toggle', () => {
+        summary.textContent = details.open ? 'Thu gọn' : 'Xem thêm';
+    });
     const detailList = document.createElement('dl');
     detailList.className = 'equipment-log-card-detail-list';
     equipmentProposalFields.forEach(field => {
-        if (['unit', 'requestDate', 'proposer', 'recipient', 'itemName', 'status'].includes(field)) return;
+        if (['unit', 'requestDate', 'proposer', 'itemName', 'reason', 'status'].includes(field)) return;
         appendEquipmentProposalCardField(detailList, field, record);
     });
     details.append(summary, detailList);
