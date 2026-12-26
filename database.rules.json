@@ -2,75 +2,11 @@
   "rules": {
     ".read": false,
     ".write": false,
-    "users": {
-      ".read": true,
-      ".write": true
-    },
-    "tasks": {
-      ".read": true,
-      ".write": true
-    },
-    "nbDays": {
-      ".read": true,
-      ".write": true
-    },
-    "nlDays": {
-      ".read": true,
-      ".write": true
-    },
-    "tlDays": {
-      ".read": true,
-      ".write": true
-    },
-    "storeMaintenanceSchedules": {
-      ".read": true,
-      ".write": true
-    },
-    "nbItSchedules": {
-      ".read": true,
-      ".write": true
-    },
-    "employees": {
-      ".read": true,
-      ".write": true
-    },
-    "equipmentTransferLogs": {
-      ".read": true,
-      ".write": true
-    },
-    "equipmentSupplyProposals": {
-      ".read": true,
-      ".write": true
-    },
-    "taskExportTemplates": {
-      ".read": true,
-      ".write": true
-    },
-    "accessRequests": {
-      ".read": true,
-      ".write": true
-    },
     "loginLogs": {
-      ".read": "auth != null && root.child('adminAccess').child(auth.uid).child('enabled').val() === true && root.child('adminAccess').child(auth.uid).child('role').val() === 'superadmin'",
-      ".indexOn": ["timestamp"],
-      "$logId": {
-        ".write": "(!data.exists() && newData.exists()) || (auth != null && root.child('adminAccess').child(auth.uid).child('enabled').val() === true && root.child('adminAccess').child(auth.uid).child('role').val() === 'superadmin' && data.exists() && !newData.exists())",
-        ".validate": "newData.hasChildren(['userId', 'userName', 'role', 'accessType', 'timestamp'])"
-      }
-    },
-    "adminAccess": {
-      "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": false
-      }
+      ".indexOn": ["timestamp"]
     },
     "taskEditLogs": {
-      ".read": "auth != null && root.child('adminAccess').child(auth.uid).child('enabled').val() === true && root.child('adminAccess').child(auth.uid).child('role').val() === 'superadmin'",
-      ".indexOn": ["timestamp"],
-      "$logId": {
-        ".write": "(!data.exists() && newData.exists()) || (auth != null && root.child('adminAccess').child(auth.uid).child('enabled').val() === true && root.child('adminAccess').child(auth.uid).child('role').val() === 'superadmin' && data.exists() && !newData.exists())",
-        ".validate": "newData.hasChildren(['actorId', 'actorName', 'actorRole', 'action', 'taskId', 'taskContent', 'taskDate', 'details', 'timestamp']) && newData.child('actorId').isString() && newData.child('actorId').val().length <= 128 && newData.child('actorName').isString() && newData.child('actorName').val().length <= 120 && newData.child('actorRole').isString() && newData.child('actorRole').val().length <= 40 && newData.child('action').isString() && newData.child('action').val().matches(/^(created|updated|status_changed|deleted|bulk_deleted|duplicated|imported|reordered)$/) && newData.child('taskId').isString() && newData.child('taskId').val().length <= 128 && newData.child('taskContent').isString() && newData.child('taskContent').val().length <= 200 && newData.child('taskDate').isString() && newData.child('details').isString() && newData.child('details').val().length <= 4000 && newData.child('timestamp').isNumber()"
-      }
+      ".indexOn": ["timestamp"]
     }
   }
 }

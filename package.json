@@ -1,0 +1,28 @@
+{
+  "name": "todo-list-secure-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Secured To-Do-List web application with Node.js backend, V8 bytecode compilation, and obfuscated frontend",
+  "scripts": {
+    "dev": "node server/src/index.js",
+    "build": "node scripts/build.mjs",
+    "start": "node dist-server/index.cjs"
+  },
+  "dependencies": {
+    "bytenode": "^1.5.7",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "firebase-admin": "^12.7.0",
+    "helmet": "^8.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.2",
+    "html-minifier-terser": "^7.2.0",
+    "javascript-obfuscator": "^4.1.1"
+  },
+  "engines": {
+    "node": ">=18.19.0"
+  }
+}

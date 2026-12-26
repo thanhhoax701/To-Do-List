@@ -1,0 +1,9 @@
+node_modules/
+functions/node_modules/
+dist-server/
+build-tmp/
+.env
+*.env
+serviceAccountKey*.json
+*-firebase-adminsdk-*.json
+*.log

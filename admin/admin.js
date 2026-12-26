@@ -1,8 +1,25 @@
-// ========== IMPORT FIREBASE ==========
-// Nhập Firebase Database và các hàm thao tác dữ liệu
+// ========== IMPORT API BACKEND BẢO MẬT ==========
+// Kết nối dữ liệu qua Backend Server; không dùng trực tiếp Firebase SDK trên trình duyệt
 import { auth, db } from '../firebase.js';
-import { signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
-import { ref, push, get, remove, onValue, update, set, runTransaction, query, orderByChild, limitToLast, startAt, endAt } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+import {
+    signInWithEmailAndPassword,
+    signOut,
+    apiSuperAdminLogin,
+    apiGetSession,
+    ref,
+    push,
+    get,
+    remove,
+    onValue,
+    update,
+    set,
+    runTransaction,
+    query,
+    orderByChild,
+    limitToLast,
+    startAt,
+    endAt
+} from '../api-client.js';
 import { recordSuccessfulLogin } from '../login-log.js';
 
 // ========== DOM ELEMENTS - PHẦN ĐĂNG NHẬP ==========
@@ -1088,35 +1105,15 @@ async function performAdminLogin() {
     }
 
     adminLoginBtn.disabled = true;
-    let signedInUser = null;
     try {
-        const credential = await signInWithEmailAndPassword(auth, email, password);
-        signedInUser = credential.user;
-        const adminUser = await findAuthorizedSuperAdmin(credential.user);
-        if (!adminUser) {
-            await signOut(auth);
-            adminLoginMsg.innerText = 'Chỉ Quản trị viên cấp cao được đăng nhập trang quản trị.';
-            return;
-        }
+        const adminUser = await apiSuperAdminLogin(email, password, 'Quản trị');
         showAdminPanel(adminUser);
-        try {
-            await recordSuccessfulLogin(adminUser, 'Quản trị');
-        } catch (logError) {
-            console.error('Không thể lưu nhật ký đăng nhập quản trị:', logError);
-        }
     } catch (error) {
-        if (signedInUser && auth.currentUser?.uid === signedInUser.uid) {
-            try {
-                await signOut(auth);
-            } catch (signOutError) {
-                console.error('Không thể kết thúc phiên Admin chưa được cấp quyền:', signOutError);
-            }
-        }
         console.error('Không thể đăng nhập Admin:', error);
         adminLoginMsg.innerText = error.code === 'auth/invalid-credential' ||
             error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found'
             ? 'Email hoặc mật khẩu Firebase không đúng.'
-            : `Không thể đăng nhập Admin${error.code ? ` (${error.code})` : ''}: ${error.message || 'Lỗi không xác định.'}`;
+            : error.message || `Không thể đăng nhập Admin${error.code ? ` (${error.code})` : ''}.`;
     } finally {
         adminPasswordInput.value = '';
         adminLoginBtn.disabled = false;
@@ -1124,16 +1121,15 @@ async function performAdminLogin() {
 }
 
 async function restoreAdminSession() {
-    await auth.authStateReady();
-    if (!auth.currentUser) return;
     try {
-        const adminUser = await findAuthorizedSuperAdmin(auth.currentUser);
-        if (!adminUser) {
+        const session = await apiGetSession();
+        if (!session?.authenticated || !session.user) return;
+        if (session.user.role !== 'superadmin') {
             await signOut(auth);
             adminLoginMsg.innerText = 'Chỉ Quản trị viên cấp cao được đăng nhập trang quản trị.';
             return;
         }
-        showAdminPanel(adminUser);
+        showAdminPanel(session.user);
     } catch (error) {
         console.error('Không thể xác minh phiên Admin:', error);
         adminLoginMsg.innerText = `Không thể xác minh quyền Admin${error.code ? ` (${error.code})` : ''}: ${error.message || 'Lỗi không xác định.'}`;

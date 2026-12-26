@@ -1,9 +1,28 @@
-// ========== NHẬP FIREBASE ==========
-// Nhập Firebase Realtime Database và các hàm cần thiết để thao tác với database
+// ========== NHẬP API BACKEND BẢO MẬT ==========
+// Kết nối dữ liệu qua Backend Server; không dùng trực tiếp Firebase SDK trên trình duyệt
 import { auth, db, storage } from "./firebase.js";
-import { isSignInWithEmailLink, sendSignInLinkToEmail, signInWithEmailLink, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
-import { ref, push, onValue, remove, update, get, set, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
-import { ref as firebaseStorageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-storage.js";
+import {
+    isSignInWithEmailLink,
+    sendSignInLinkToEmail,
+    signInWithEmailLink,
+    signInWithEmailAndPassword,
+    signOut,
+    apiPinLogin,
+    apiSuperAdminLogin,
+    apiGetSession,
+    ref,
+    push,
+    onValue,
+    remove,
+    update,
+    get,
+    set,
+    runTransaction,
+    serverTimestamp,
+    firebaseStorageRef,
+    uploadBytes,
+    getDownloadURL
+} from "./api-client.js";
 import { recordSuccessfulLogin } from "./login-log.js";
 
 /* ========== DOM ELEMENTS ========== */
@@ -8664,6 +8683,18 @@ function dismissLoginToast() {
 function describeLoginError(error) {
     const code = String(error?.code || '');
     const detail = String(error?.message || '');
+    if (code === 'INVALID_PIN') {
+        return detail || 'PIN không đúng.';
+    }
+    if (code === 'USER_NOT_FOUND') {
+        return detail || 'Không tìm thấy tài khoản. Vui lòng kiểm tra PIN.';
+    }
+    if (code === 'TOO_MANY_ATTEMPTS') {
+        return detail || 'Thử đăng nhập sai quá nhiều lần. Vui lòng đợi vài phút rồi thử lại.';
+    }
+    if (code === 'SUPERADMIN_REQUIRES_PASSWORD') {
+        return detail || 'Quản trị viên cấp cao đăng nhập bằng Email/Password ở mục bên dưới.';
+    }
     if (code === 'ACCESS_BLOCKED') {
         return 'Tài khoản này đang bị Admin chặn truy cập. Vui lòng liên hệ Quản trị viên.';
     }
@@ -8728,7 +8759,6 @@ async function loginSuperAdmin() {
     if (loginInProgress) return;
     loginInProgress = true;
     showLoginMessage('');
-    let signedInUser = null;
     let loginMessage = '';
     try {
         showLoading();
@@ -8740,25 +8770,10 @@ async function loginSuperAdmin() {
             throw error;
         }
 
-        signedInUser = (await signInWithEmailAndPassword(auth, email, password)).user;
-        const profile = await findAuthorizedSuperAdmin(signedInUser);
-        if (!profile) {
-            const error = new Error('UID này chưa được cấp quyền Super Admin trong adminAccess.');
-            error.code = 'ADMIN_ACCESS_DENIED';
-            throw error;
-        }
-        verifiedAdminUid = signedInUser.uid;
-        try {
-            await recordSuccessfulLogin(profile, 'Ứng dụng');
-        } catch (logError) {
-            console.error('Không thể lưu nhật ký đăng nhập ứng dụng:', logError);
-        }
+        const profile = await apiSuperAdminLogin(email, password, 'Ứng dụng');
+        verifiedAdminUid = profile.uid || null;
         enterApplication(profile);
     } catch (error) {
-        if (signedInUser && auth.currentUser?.uid === signedInUser.uid) {
-            await signOut(auth).catch(signOutError =>
-                console.error('Không thể kết thúc phiên Super Admin chưa được cấp quyền:', signOutError));
-        }
         verifiedAdminUid = null;
         console.error('Không thể đăng nhập Super Admin:', error);
         loginMessage = describeLoginError(error);
@@ -9063,48 +9078,17 @@ async function attemptLogin(pin) {
     let loginMessage = '';
     try {
         showLoading();
-        const usersSnap = await get(ref(db, 'users'));
-        if (!usersSnap.exists()) {
-            loginMessage = 'Không tìm thấy tài khoản. Vui lòng kiểm tra PIN.';
-            return;
-        }
-
-        const usersObj = normalizeLoginUsers(usersSnap.val());
-        let matched = null;
-        for (const k in usersObj) {
-            if (!usersObj.hasOwnProperty(k)) continue;
-            const u = usersObj[k];
-            if (u && String(u.pin) === String(pin)) {
-                matched = { key: k, ...u };
-                break;
-            }
-        }
-
-        if (!matched) {
-            loginMessage = 'PIN không đúng.';
-            return;
-        }
-
-        if (matched.role === 'superadmin') {
-            setLoginAuthFieldsVisible(true);
-            loginMessage = 'Quản trị viên cấp cao đăng nhập bằng Email/Password ở mục bên dưới.';
-            return;
-        }
-
-        if (auth.currentUser) {
-            await signOut(auth);
-            verifiedAdminUid = null;
-        }
-
-        try {
-            await recordSuccessfulLogin(matched, 'Ứng dụng');
-        } catch (logError) {
-            console.error('Không thể lưu nhật ký đăng nhập ứng dụng:', logError);
-        }
+        const matched = await apiPinLogin(pin);
+        verifiedAdminUid = null;
         enterApplication(matched);
     } catch (err) {
         console.error(err);
-        loginMessage = describeLoginError(err);
+        if (err?.code === 'SUPERADMIN_REQUIRES_PASSWORD') {
+            setLoginAuthFieldsVisible(true);
+            loginMessage = err.message || 'Quản trị viên cấp cao đăng nhập bằng Email/Password ở mục bên dưới.';
+        } else {
+            loginMessage = describeLoginError(err);
+        }
     } finally {
         hideLoading();
         loginInProgress = false;
@@ -12514,52 +12498,19 @@ document.addEventListener('click', (e) => {
 });
 
 async function restoreSavedSession() {
-    const savedUser = sessionStorage.getItem('user');
-    if (!savedUser) return;
-
     try {
-        const user = JSON.parse(savedUser);
-        if (!user?.key) {
+        const session = await apiGetSession();
+        if (!session?.authenticated || !session.user?.key) {
             sessionStorage.removeItem('user');
+            verifiedAdminUid = null;
             return;
         }
-
-        if (user.role === 'superadmin') {
-            await auth.authStateReady();
-            if (!auth.currentUser) {
-                sessionStorage.removeItem('user');
-                return;
-            }
-            const profile = await findAuthorizedSuperAdmin(auth.currentUser);
-            if (!profile || profile.key !== user.key) {
-                sessionStorage.removeItem('user');
-                await signOut(auth);
-                const error = new Error('Phiên Super Admin không còn được cấp quyền.');
-                error.code = 'ADMIN_ACCESS_DENIED';
-                throw error;
-            }
-            verifiedAdminUid = auth.currentUser.uid;
-            enterApplication(profile);
-            return;
-        }
-
-        const usersSnap = await get(ref(db, 'users'));
-        const users = (usersSnap.exists() ? normalizeLoginUsers(usersSnap.val()) : {}) || {};
-        const currentUser = users[user.key];
-        const savedRole = user.role || 'member';
-        const currentRole = currentUser?.role || 'member';
-        if (!user.pin || !currentUser ||
-            String(currentUser.pin) !== String(user.pin) || currentRole !== savedRole) {
-            sessionStorage.removeItem('user');
-            return;
-        }
-        if (auth.currentUser) await signOut(auth);
-        verifiedAdminUid = null;
-        enterApplication({ key: user.key, ...currentUser });
+        verifiedAdminUid = session.user.role === 'superadmin' ? (session.user.uid || null) : null;
+        enterApplication(session.user);
     } catch (error) {
         console.error('Không thể khôi phục phiên đăng nhập:', error);
         sessionStorage.removeItem('user');
-        showLoginMessage(`Không thể xác minh phiên đăng nhập. ${describeLoginError(error)}`);
+        verifiedAdminUid = null;
     }
 }
 

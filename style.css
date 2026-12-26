@@ -3311,6 +3311,10 @@ td select {
     transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
 }
 
+.menu-category-btn.recording-menu-link {
+    text-decoration: none;
+}
+
 .menu-category-btn:hover,
 .menu-category-btn:focus-visible {
     border-color: #0056b3;
