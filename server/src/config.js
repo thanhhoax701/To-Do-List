@@ -52,16 +52,7 @@ const config = {
   firebaseServiceAccountPath: String(process.env.FIREBASE_SERVICE_ACCOUNT_PATH || '').trim(),
   firebaseServiceAccountJson: String(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim(),
   allowInsecureDevFallback: parseBoolEnv(process.env.ALLOW_DEV_FALLBACK, false),
-  maxUploadMb: Number(process.env.MAX_UPLOAD_MB || 10),
-  recordingApiBaseUrl: String(
-    process.env.RECORDING_API_BASE_URL || 'https://172.16.20.254:8088/openapi/v1.0'
-  ).trim(),
-  recordingUsername: String(process.env.RECORDING_USERNAME || '').trim(),
-  recordingPassword: String(process.env.RECORDING_PASSWORD || ''),
-  recordingTlsRejectUnauthorized: parseBoolEnv(
-    process.env.RECORDING_TLS_REJECT_UNAUTHORIZED,
-    false
-  )
+  maxUploadMb: Number(process.env.MAX_UPLOAD_MB || 10)
 };
 
 module.exports = config;

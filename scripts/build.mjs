@@ -59,10 +59,8 @@ async function buildFrontend() {
   console.log('[1/4] Bundling and minifying frontend assets...');
   const appBundleOut = path.join(buildTmpDir, 'app.bundle.js');
   const adminBundleOut = path.join(buildTmpDir, 'admin.bundle.js');
-  const recordingBundleOut = path.join(buildTmpDir, 'recording.bundle.js');
   const appCssOut = path.join(buildTmpDir, 'app.min.css');
   const adminCssOut = path.join(buildTmpDir, 'admin.min.css');
-  const recordingCssOut = path.join(buildTmpDir, 'recording.min.css');
 
   await esbuild.build({
     entryPoints: [path.join(rootDir, 'script.js')],
@@ -79,18 +77,6 @@ async function buildFrontend() {
   await esbuild.build({
     entryPoints: [path.join(rootDir, 'admin/admin.js')],
     outfile: adminBundleOut,
-    bundle: true,
-    format: 'iife',
-    platform: 'browser',
-    target: ['es2020'],
-    minify: true,
-    sourcemap: false,
-    legalComments: 'none'
-  });
-
-  await esbuild.build({
-    entryPoints: [path.join(rootDir, 'recording.js')],
-    outfile: recordingBundleOut,
     bundle: true,
     format: 'iife',
     platform: 'browser',
@@ -118,34 +104,19 @@ async function buildFrontend() {
     legalComments: 'none'
   });
 
-  await esbuild.build({
-    entryPoints: [path.join(rootDir, 'recording.css')],
-    outfile: recordingCssOut,
-    bundle: false,
-    minify: true,
-    sourcemap: false,
-    legalComments: 'none'
-  });
-
   console.log('[2/4] Obfuscating client JavaScript bundles...');
   const appObfuscated = obfuscateClientJs(fs.readFileSync(appBundleOut, 'utf8'));
   const adminObfuscated = obfuscateClientJs(fs.readFileSync(adminBundleOut, 'utf8'));
-  const recordingObfuscated = obfuscateClientJs(fs.readFileSync(recordingBundleOut, 'utf8'));
   const appCss = fs.readFileSync(appCssOut, 'utf8');
   const adminCss = fs.readFileSync(adminCssOut, 'utf8');
-  const recordingCss = fs.readFileSync(recordingCssOut, 'utf8');
 
   const appJsName = `app.${shortHash(appObfuscated)}.js`;
   const adminJsName = `admin.${shortHash(adminObfuscated)}.js`;
-  const recordingJsName = `recording.${shortHash(recordingObfuscated)}.js`;
   const appCssName = `app.${shortHash(appCss)}.css`;
   const adminCssName = `admin.${shortHash(adminCss)}.css`;
-  const recordingCssName = `recording.${shortHash(recordingCss)}.css`;
 
   fs.writeFileSync(path.join(publicDir, appJsName), appObfuscated, 'utf8');
   fs.writeFileSync(path.join(publicDir, appCssName), appCss, 'utf8');
-  fs.writeFileSync(path.join(publicDir, recordingJsName), recordingObfuscated, 'utf8');
-  fs.writeFileSync(path.join(publicDir, recordingCssName), recordingCss, 'utf8');
   fs.writeFileSync(path.join(adminPublicDir, adminJsName), adminObfuscated, 'utf8');
   fs.writeFileSync(path.join(adminPublicDir, adminCssName), adminCss, 'utf8');
 
@@ -167,28 +138,6 @@ async function buildFrontend() {
     minifyJS: true
   });
   fs.writeFileSync(path.join(publicDir, 'index.html'), minMainHtml, 'utf8');
-
-  const rawRecordingHtml = fs
-    .readFileSync(path.join(rootDir, 'recording.html'), 'utf8')
-    .replace(
-      '<link rel="stylesheet" href="recording.css" />',
-      `<link rel="stylesheet" href="${recordingCssName}" />`
-    )
-    .replace(
-      '<script src="recording.js"></script>',
-      `<script src="${recordingJsName}"></script>`
-    );
-
-  const minRecordingHtml = await minifyHtml(rawRecordingHtml, {
-    collapseWhitespace: true,
-    removeComments: true,
-    removeRedundantAttributes: true,
-    removeScriptTypeAttributes: true,
-    removeStyleLinkTypeAttributes: true,
-    minifyCSS: true,
-    minifyJS: true
-  });
-  fs.writeFileSync(path.join(publicDir, 'recording.html'), minRecordingHtml, 'utf8');
 
   const rawAdminHtml = fs
     .readFileSync(path.join(rootDir, 'admin/index.html'), 'utf8')
@@ -285,14 +234,7 @@ function writeDeploymentFiles() {
     '',
     '# Firebase Web API Key (chỉ dùng phía server để xác thực Super Admin, KHÔNG gửi xuống trình duyệt)',
     'FIREBASE_WEB_API_KEY=YOUR_FIREBASE_WEB_API_KEY',
-    'MAX_UPLOAD_MB=10',
-    '',
-    '# API ghi âm (chỉ lưu phía server, không đưa vào frontend)',
-    'RECORDING_API_BASE_URL=https://172.16.20.254:8088/openapi/v1.0',
-    'RECORDING_USERNAME=YOUR_RECORDING_CLIENT_ID',
-    'RECORDING_PASSWORD=YOUR_RECORDING_SECRET',
-    '# Đặt true chỉ khi API dùng chứng chỉ hợp lệ',
-    'RECORDING_TLS_REJECT_UNAUTHORIZED=false'
+    'MAX_UPLOAD_MB=10'
   ].join('\n') + '\n';
   fs.writeFileSync(path.join(distDir, '.env.example'), envExample, 'utf8');
 

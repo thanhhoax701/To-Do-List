@@ -11,7 +11,6 @@ const { isFirebaseConfigured, getFirebaseInitError } = require('./firebaseAdmin'
 const authRoutes = require('./routes/auth');
 const dbRoutes = require('./routes/db');
 const storageRoutes = require('./routes/storage');
-const recordingRoutes = require('./routes/recording');
 
 function resolvePublicDir() {
   if (process.env.PUBLIC_DIR) {
@@ -98,7 +97,6 @@ function createApp() {
   app.use('/api/auth', authRoutes);
   app.use('/api/db', dbRoutes);
   app.use('/api/storage', storageRoutes);
-  app.use('/api/recording', recordingRoutes);
 
   app.use('/api', (_req, res) => {
     res.status(404).json({ code: 'NOT_FOUND', error: 'API endpoint không tồn tại.' });
@@ -122,22 +120,8 @@ function createApp() {
 
   app.use((err, _req, res, _next) => {
     const status = err?.statusCode || err?.status || 500;
-    const safeErrorCodes = new Set([
-      'RECORDING_NOT_CONFIGURED',
-      'RECORDING_NETWORK_ERROR',
-      'RECORDING_TOKEN_ERROR',
-      'RECORDING_UPSTREAM_ERROR',
-      'RECORDING_BAD_RESPONSE',
-      'RECORDING_NOT_FOUND',
-      'RECORDING_BAD_RESOURCE',
-      'RECORDING_DOWNLOAD_ERROR',
-      'INVALID_RECORDING_QUERY'
-    ]);
     const message =
-      status >= 500 &&
-      config.nodeEnv === 'production' &&
-      err?.code !== 'FIREBASE_ADMIN_NOT_CONFIGURED' &&
-      !safeErrorCodes.has(err?.code)
+      status >= 500 && config.nodeEnv === 'production' && err?.code !== 'FIREBASE_ADMIN_NOT_CONFIGURED'
         ? 'Lỗi hệ thống nội bộ.'
         : err?.message || 'Lỗi không xác định.';
     if (status >= 500) {

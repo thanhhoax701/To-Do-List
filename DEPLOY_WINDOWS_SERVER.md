@@ -44,10 +44,6 @@ Thư mục đóng gói `dist-server/` chứa:
    - `FIREBASE_SERVICE_ACCOUNT_PATH=./secrets/serviceAccountKey.json`
    - `HOST=127.0.0.1` (nếu đứng sau IIS Reverse Proxy) hoặc `0.0.0.0` (nếu chạy trực tiếp port).
    - `COOKIE_SECURE=true` (nếu truy cập qua HTTPS; để `auto` nếu dùng HTTP nội bộ/qua IIS HTTPS).
-   - `RECORDING_API_BASE_URL`: URL API ghi âm, mặc định `https://172.16.20.254:8088/openapi/v1.0`.
-   - `RECORDING_USERNAME` và `RECORDING_PASSWORD`: Client ID / Secret của API ghi âm (chỉ lưu trong `.env`, không đưa vào frontend).
-   - `RECORDING_TLS_REJECT_UNAUTHORIZED=false`: dùng cho chứng chỉ nội bộ tự ký; đặt `true` khi API có chứng chỉ hợp lệ.
-
 ## Cấu hình Firebase trên Vercel
 
 Vercel không dùng file `serviceAccountKey.json`. Trong **Vercel → Project → Settings → Environment Variables**, tạo:
