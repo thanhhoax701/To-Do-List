@@ -122,8 +122,22 @@ function createApp() {
 
   app.use((err, _req, res, _next) => {
     const status = err?.statusCode || err?.status || 500;
+    const safeErrorCodes = new Set([
+      'RECORDING_NOT_CONFIGURED',
+      'RECORDING_NETWORK_ERROR',
+      'RECORDING_TOKEN_ERROR',
+      'RECORDING_UPSTREAM_ERROR',
+      'RECORDING_BAD_RESPONSE',
+      'RECORDING_NOT_FOUND',
+      'RECORDING_BAD_RESOURCE',
+      'RECORDING_DOWNLOAD_ERROR',
+      'INVALID_RECORDING_QUERY'
+    ]);
     const message =
-      status >= 500 && config.nodeEnv === 'production' && err?.code !== 'FIREBASE_ADMIN_NOT_CONFIGURED'
+      status >= 500 &&
+      config.nodeEnv === 'production' &&
+      err?.code !== 'FIREBASE_ADMIN_NOT_CONFIGURED' &&
+      !safeErrorCodes.has(err?.code)
         ? 'Lỗi hệ thống nội bộ.'
         : err?.message || 'Lỗi không xác định.';
     if (status >= 500) {

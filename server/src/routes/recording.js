@@ -34,7 +34,13 @@ function requestUrl(url, options = {}) {
       },
       (response) => resolve(response)
     );
-    request.on('error', reject);
+    request.on('error', (error) => {
+      const networkError = new Error('Không thể kết nối API ghi âm từ máy chủ.');
+      networkError.statusCode = 503;
+      networkError.code = 'RECORDING_NETWORK_ERROR';
+      networkError.cause = error;
+      reject(networkError);
+    });
     if (options.body) request.write(options.body);
     request.end();
   });

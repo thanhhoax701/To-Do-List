@@ -48,6 +48,20 @@ Thư mục đóng gói `dist-server/` chứa:
    - `RECORDING_USERNAME` và `RECORDING_PASSWORD`: Client ID / Secret của API ghi âm (chỉ lưu trong `.env`, không đưa vào frontend).
    - `RECORDING_TLS_REJECT_UNAUTHORIZED=false`: dùng cho chứng chỉ nội bộ tự ký; đặt `true` khi API có chứng chỉ hợp lệ.
 
+## Cấu hình Firebase trên Vercel
+
+Vercel không dùng file `serviceAccountKey.json`. Trong **Vercel → Project → Settings → Environment Variables**, tạo:
+
+- `FIREBASE_SERVICE_ACCOUNT_JSON`: nội dung JSON Service Account hoặc chuỗi Base64 của file JSON.
+- `FIREBASE_DATABASE_URL`: `https://to-do-list-9fdd5-default-rtdb.firebaseio.com`
+- `FIREBASE_STORAGE_BUCKET`: `to-do-list-9fdd5.firebasestorage.app`
+- `SESSION_SECRET`: chuỗi ngẫu nhiên dài (ít nhất 32 ký tự).
+- `COOKIE_SECURE=true`
+- `TRUST_PROXY=1`
+- `FIREBASE_WEB_API_KEY`: Web API Key nếu dùng đăng nhập Super Admin.
+
+Sau khi thêm biến, chọn **Redeploy** để deployment mới nhận cấu hình. Không commit file Service Account hoặc giá trị secret vào Git.
+
 ---
 
 ## Bước 3: Chạy nền trên Windows Server (PM2)

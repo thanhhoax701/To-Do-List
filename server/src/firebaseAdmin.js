@@ -45,7 +45,7 @@ function initFirebaseAdmin() {
     const serviceAccount = resolveServiceAccount();
     if (!serviceAccount) {
       initError = new Error(
-        'Chưa cấu hình Firebase Service Account (FIREBASE_SERVICE_ACCOUNT_PATH hoặc serviceAccountKey.json).'
+        'Chưa cấu hình Firebase Service Account (FIREBASE_SERVICE_ACCOUNT_JSON hoặc FIREBASE_SERVICE_ACCOUNT_PATH).'
       );
       return false;
     }

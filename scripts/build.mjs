@@ -278,6 +278,8 @@ function writeDeploymentFiles() {
     '',
     '# Firebase Admin SDK Service Account (đặt file JSON vào thư mục secrets/ bên ngoài web root)',
     'FIREBASE_SERVICE_ACCOUNT_PATH=./secrets/serviceAccountKey.json',
+    '# Dùng FIREBASE_SERVICE_ACCOUNT_JSON trên Vercel: có thể đặt JSON nguyên hoặc chuỗi Base64 của file JSON',
+    'FIREBASE_SERVICE_ACCOUNT_JSON=',
     'FIREBASE_DATABASE_URL=https://to-do-list-9fdd5-default-rtdb.firebaseio.com',
     'FIREBASE_STORAGE_BUCKET=to-do-list-9fdd5.firebasestorage.app',
     '',
