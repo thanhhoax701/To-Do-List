@@ -371,8 +371,12 @@ async function main() {
 
   try {
     await buildFrontend();
-    await buildBackend();
-    writeDeploymentFiles();
+    if (process.env.VERCEL === '1') {
+      console.log('[Vercel] Skipping bytecode backend build; API is served by api/index.js.');
+    } else {
+      await buildBackend();
+      writeDeploymentFiles();
+    }
   } finally {
     fs.rmSync(buildTmpDir, { recursive: true, force: true });
   }
