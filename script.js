@@ -2168,7 +2168,7 @@ function createColorSelect(options, value, getClass, callback) {
 /* ========== TẢI VÀ HIỂN THỊ CÔNG VIỆC ========== */
 /**
  * Tải và hiển thị tất cả công việc của một ngày cụ thể
- * Nếu ngày là NB, hiển thị thông báo thay vì bảng công việc
+ * Nếu ngày là NB nhưng có công việc, hiển thị công việc thay vì che bảng
  * @param {string} ds - Ngày dưới dạng string (YYYY-MM-DD)
  */
 function loadTasks(ds) {
@@ -2184,17 +2184,6 @@ function loadTasks(ds) {
     if (isNlDay(ds)) {
         taskTableContainer.style.display = 'none';
         taskTable.innerHTML = `<tr><td colspan="100" style="text-align: center; padding: 20px; background: #dceeff; border: 2px solid #6f42c1;"><strong style="font-size: 18px; color: #2e59d9;">🎉 Hôm nay là ngày Nghỉ Lễ (NL)</strong></td></tr>`;
-        if (addBtn) addBtn.style.display = 'none';
-        if (expBtn) expBtn.style.display = 'none';
-        if (selectAllControl) selectAllControl.style.display = 'none';
-        selectAllCheckbox.checked = false;
-        if (deleteDropdown) deleteDropdown.style.display = 'none';
-        syncMobileDeleteActionVisibility();
-        if (searchFilterSection) searchFilterSection.style.display = 'none';
-        return;
-    } else if (isNbDay(ds)) {
-        taskTableContainer.style.display = 'none';
-        taskTable.innerHTML = `<tr><td colspan="100" style="text-align: center; padding: 20px; background: #fff3cd; border: 2px solid #ffc107;"><strong style="font-size: 18px; color: #856404;">🏷️ Hôm nay là ngày Nghỉ Bù (NB)</strong></td></tr>`;
         if (addBtn) addBtn.style.display = 'none';
         if (expBtn) expBtn.style.display = 'none';
         if (selectAllControl) selectAllControl.style.display = 'none';
@@ -2228,11 +2217,24 @@ function loadTasks(ds) {
         if (requestId !== taskSearchRequestId) return;
         taskTable.innerHTML = ""; // Xóa bảng cũ
         const hasTasks = snap.exists();
-        taskTableContainer.style.display = hasTasks ? '' : 'none';
+        const isEmptyNbDay = isNbDay(ds) && !hasTasks;
+        taskTableContainer.style.display = hasTasks || isEmptyNbDay ? '' : 'none';
+        if (isEmptyNbDay) {
+            taskTable.innerHTML = `<tr><td colspan="100" style="text-align: center; padding: 20px; background: #fff3cd; border: 2px solid #ffc107;"><strong style="font-size: 18px; color: #856404;">🏷️ Hôm nay là ngày Nghỉ Bù (NB)</strong></td></tr>`;
+        }
+        const addBtn = document.getElementById('openAddModal');
+        const expBtn = document.getElementById('exportBtn');
+        const deleteDropdown = document.getElementById('deleteSelect');
+        if (addBtn) addBtn.style.display = isEmptyNbDay ? 'none' : (isAdmin() ? 'inline-block' : 'none');
+        if (expBtn) expBtn.style.display = isEmptyNbDay ? 'none' : 'inline-block';
+        if (selectAllControl) selectAllControl.style.display = isEmptyNbDay ? 'none' : '';
+        selectAllCheckbox.checked = false;
+        if (deleteDropdown) deleteDropdown.style.display = isEmptyNbDay || !isAdmin() ? 'none' : 'inline-block';
+        syncMobileDeleteActionVisibility();
         if (searchFilterSection) {
             searchFilterSection.classList.toggle('task-toolbar-empty-day', !hasTasks);
             searchFilterSection.parentElement.classList.toggle('task-day-header-empty', !hasTasks);
-            searchFilterSection.style.display = !hasTasks && !isAdmin() ? 'none' : '';
+            searchFilterSection.style.display = isEmptyNbDay || (!hasTasks && !isAdmin()) ? 'none' : '';
         }
         let i = 1;
         const dayTasks = [];

@@ -101,8 +101,9 @@ function sha256Hex(str) {
 }
 
 async function apiFetch(url, options = {}) {
-    const resp = await fetch(url, {
-        credentials: 'same-origin',
+    const apiBaseUrl = getLocalApiBaseUrl();
+    const resp = await fetch(`${apiBaseUrl}${url}`, {
+        credentials: 'include',
         ...options,
         headers: {
             ...(options.body && !(options.body instanceof Blob) && !(options.body instanceof ArrayBuffer)
@@ -127,6 +128,15 @@ async function apiFetch(url, options = {}) {
         throw err;
     }
     return data;
+}
+
+function getLocalApiBaseUrl() {
+    if (typeof window === 'undefined') return '';
+    const { hostname, port, protocol } = window.location;
+    const isLocalHost = hostname === 'localhost' || hostname === '127.0.0.1';
+    return isLocalHost && port === '5502'
+        ? `${protocol}//${hostname}:3000`
+        : '';
 }
 
 function normalizeClientPath(rawPath) {
@@ -267,7 +277,8 @@ export async function remove(refObj) {
 
 export function onValue(refObj, callback, errorCallback) {
     const path = refObj?.path || '';
-    const es = new EventSource(`/api/db/watch?path=${encodeURIComponent(path)}`, {
+    const apiBaseUrl = getLocalApiBaseUrl();
+    const es = new EventSource(`${apiBaseUrl}/api/db/watch?path=${encodeURIComponent(path)}`, {
         withCredentials: true
     });
     let closed = false;

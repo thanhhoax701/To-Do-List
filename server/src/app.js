@@ -33,6 +33,30 @@ function createApp() {
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
 
+  app.use((req, res, next) => {
+    const origin = String(req.headers.origin || '');
+    let isLocalLiveServer = false;
+    try {
+      const parsed = new URL(origin);
+      isLocalLiveServer =
+        parsed.protocol === 'http:' &&
+        (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') &&
+        parsed.port === '5502';
+    } catch {
+      isLocalLiveServer = false;
+    }
+
+    if (isLocalLiveServer) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+      if (req.method === 'OPTIONS') return res.sendStatus(204);
+    }
+    next();
+  });
+
   app.use(
     helmet({
       frameguard: { action: 'deny' },
