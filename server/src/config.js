@@ -30,8 +30,27 @@ const rawSessionSecret = String(process.env.SESSION_SECRET || '').trim();
 let sessionSecret = rawSessionSecret;
 let usingEphemeralSecret = false;
 if (!sessionSecret || sessionSecret.length < 32) {
-  sessionSecret = crypto.randomBytes(48).toString('hex');
-  usingEphemeralSecret = true;
+  const serviceAccountJson = String(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
+  const serviceAccountPath = String(process.env.FIREBASE_SERVICE_ACCOUNT_PATH || '').trim();
+  let stableSecretMaterial = serviceAccountJson;
+
+  if (!stableSecretMaterial && serviceAccountPath) {
+    const resolvedPath = path.isAbsolute(serviceAccountPath)
+      ? serviceAccountPath
+      : path.resolve(process.cwd(), serviceAccountPath);
+    try {
+      stableSecretMaterial = fs.readFileSync(resolvedPath, 'utf8');
+    } catch {
+      stableSecretMaterial = '';
+    }
+  }
+
+  if (stableSecretMaterial) {
+    sessionSecret = crypto.createHash('sha256').update(stableSecretMaterial).digest('hex');
+  } else {
+    sessionSecret = crypto.randomBytes(48).toString('hex');
+    usingEphemeralSecret = true;
+  }
 }
 
 const config = {
