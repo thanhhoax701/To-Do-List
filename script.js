@@ -283,6 +283,7 @@ let taskSearchRequestId = 0;
 let taskReminderUnsubscribe = null;
 const taskReminderTimers = new Map();
 let reminderAudioContext = null;
+let tetFireworksTimer = null;
 
 /* ========== BIẾN TOÀN CỤC ========== */
 // Ngày hiện tại đang hiển thị trên lịch
@@ -298,6 +299,7 @@ let multiDates = [];
 let nbDays = {}; // Format: {"YYYY-MM-DD": true}
 let nlDays = {}; // Format: {"YYYY-MM-DD": true}  -- ngày Nghỉ lễ
 let tlDays = {}; // Format: {"YYYY-MM-DD": true}  -- ngày Trực lễ
+let tetDays = {}; // Format: {"YYYY-MM-DD": true} -- ngày Tết
 
 // ---------- user helpers ----------
 function getCurrentUser() {
@@ -433,6 +435,10 @@ function tlRef(...parts) {
     const uid = getCurrentUserId();
     return ref(db, `tlDays/${uid}${parts.length ? '/' + parts.join('/') : ''}`);
 }
+function tetRef(...parts) {
+    const uid = getCurrentUserId();
+    return ref(db, `tetDays/${uid}${parts.length ? '/' + parts.join('/') : ''}`);
+}
 function scheduleRef(...parts) {
     const uid = getCurrentUserId();
     return ref(db, `storeMaintenanceSchedules/${uid}${parts.length ? '/' + parts.join('/') : ''}`);
@@ -517,6 +523,26 @@ async function loadTlDays() {
     }
 }
 
+async function loadTetDays() {
+    try {
+        const snap = await get(tetRef());
+        tetDays = {};
+        if (snap.exists()) {
+            snap.forEach(yearSnap => {
+                yearSnap.forEach(monthSnap => {
+                    monthSnap.forEach(daySnap => {
+                        if (daySnap.val() === true) {
+                            tetDays[`${yearSnap.key}-${monthSnap.key}-${daySnap.key}`] = true;
+                        }
+                    });
+                });
+            });
+        }
+    } catch (e) {
+        console.error('Lỗi tải ngày Tết:', e);
+    }
+}
+
 // Đánh dấu/Bỏ đánh dấu một ngày là NB (cấu trúc: nbDays/YYYY/MM/DD)
 async function toggleNbDay(dateStr) {
     try {
@@ -594,6 +620,10 @@ async function toggleTlDay(dateStr) {
 
 function isTlDay(dateStr) {
     return tlDays[dateStr] === true;
+}
+
+function isTetDay(dateStr) {
+    return tetDays[dateStr] === true;
 }
 
 // ========== LỊCH ========== 
@@ -717,6 +747,18 @@ function convertSolarToLunar(day, month, year, timeZone = 7) {
     return { day: lunarDay, month: lunarMonth, year: lunarYear, isLeapMonth };
 }
 
+function isLunarNewYear(day, month, year) {
+    const lunarDate = convertSolarToLunar(day, month, year);
+    return lunarDate.day === 1 && lunarDate.month === 1 && !lunarDate.isLeapMonth;
+}
+
+function isLunarTetPeriod(day, month, year) {
+    const lunarDate = convertSolarToLunar(day, month, year);
+    const isLunarYearEnd = (lunarDate.day === 29 || lunarDate.day === 30) && lunarDate.month === 12 && !lunarDate.isLeapMonth;
+    const isNewYearDays = lunarDate.month === 1 && lunarDate.day >= 1 && lunarDate.day <= 3 && !lunarDate.isLeapMonth;
+    return isLunarYearEnd || isNewYearDays;
+}
+
 function renderCalendar() {
     const y = currentDate.getFullYear();
     const m = currentDate.getMonth();
@@ -746,6 +788,12 @@ function renderCalendar() {
         div.innerHTML = `<span class="solar-day-number">${d}</span><span class="lunar-day-number">${lunarLabel}</span>`;
         div.onclick = () => selectDate(ds, div);
 
+        if (isLunarTetPeriod(d, m + 1, y)) {
+            div.classList.add('lunar-new-year', 'lunar-tet-period');
+            div.title = `TẾT NGUYÊN ĐÁN - Âm lịch: ${lunarDate.day}/${lunarDate.month}/${lunarDate.year}`;
+            div.setAttribute("aria-label", `${d}/${m + 1}/${y}, Tết Nguyên đán - âm lịch ${lunarDate.day}/${lunarDate.month}`);
+        }
+
         // đánh dấu NB / NL bằng màu sắc nền và viền (không hiển thị chữ)
         if (isNbDay(ds)) {
             div.classList.add('nb-day');
@@ -755,6 +803,9 @@ function renderCalendar() {
         }
         if (isTlDay(ds)) {
             div.classList.add('tl-day');
+        }
+        if (isTetDay(ds)) {
+            div.classList.add('tet-day');
         }
 
         // Đánh dấu hôm nay
@@ -2071,6 +2122,99 @@ function formatDisplayDate(ds) {
     return `${d}-${m}-${y}`;
 }
 
+function playTetLaunch() {
+    if (!reminderAudioContext) {
+        unlockReminderAudio();
+    }
+    if (!reminderAudioContext) return;
+    if (reminderAudioContext.state === 'suspended') {
+        reminderAudioContext.resume()
+            .then(() => playTetLaunch())
+            .catch(error => console.error('Không thể phát âm thanh phóng pháo hoa:', error));
+        return;
+    }
+
+    const now = reminderAudioContext.currentTime;
+    const duration = 0.75;
+    const noiseBuffer = reminderAudioContext.createBuffer(
+        1,
+        reminderAudioContext.sampleRate * duration,
+        reminderAudioContext.sampleRate
+    );
+    const noise = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < noise.length; i++) {
+        const progress = i / noise.length;
+        const fade = Math.sin(Math.PI * progress);
+        noise[i] = (Math.random() * 2 - 1) * fade;
+    }
+
+    const source = reminderAudioContext.createBufferSource();
+    const filter = reminderAudioContext.createBiquadFilter();
+    const volume = reminderAudioContext.createGain();
+    source.buffer = noiseBuffer;
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(520, now);
+    filter.frequency.exponentialRampToValueAtTime(1800, now + duration);
+    filter.Q.value = 0.9;
+    volume.gain.setValueAtTime(0.0001, now);
+    volume.gain.exponentialRampToValueAtTime(0.16, now + 0.12);
+    volume.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    source.connect(filter);
+    filter.connect(volume);
+    volume.connect(reminderAudioContext.destination);
+    source.start(now);
+    source.stop(now + duration);
+
+    const whistle = reminderAudioContext.createOscillator();
+    const whistleVolume = reminderAudioContext.createGain();
+    whistle.type = 'sine';
+    whistle.frequency.setValueAtTime(280, now);
+    whistle.frequency.exponentialRampToValueAtTime(1250, now + duration);
+    whistleVolume.gain.setValueAtTime(0.0001, now);
+    whistleVolume.gain.exponentialRampToValueAtTime(0.09, now + 0.08);
+    whistleVolume.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    whistle.connect(whistleVolume);
+    whistleVolume.connect(reminderAudioContext.destination);
+    whistle.start(now);
+    whistle.stop(now + duration);
+}
+
+function setTetFireworks(active) {
+    const layer = document.getElementById('tetFireworks');
+    if (!layer) return;
+    if (tetFireworksTimer) {
+        clearInterval(tetFireworksTimer);
+        tetFireworksTimer = null;
+    }
+    layer.replaceChildren();
+    layer.classList.toggle('active', Boolean(active));
+    if (!active) return;
+
+    unlockReminderAudio();
+
+    const colors = ['#df171f', '#ffd700', '#ff7043', '#fff176', '#ff1744'];
+    const burst = () => {
+        for (let i = 0; i < 28; i++) {
+            const spark = document.createElement('span');
+            spark.className = 'tet-spark';
+            spark.style.setProperty('--x', `${20 + Math.random() * 60}%`);
+            spark.style.setProperty('--y', `${12 + Math.random() * 48}%`);
+            spark.style.setProperty('--dx', `${(Math.random() - 0.5) * 240}px`);
+            spark.style.setProperty('--dy', `${(Math.random() - 0.5) * 240}px`);
+            spark.style.setProperty('--color', colors[i % colors.length]);
+            spark.style.animationDelay = `${Math.random() * 0.35}s`;
+            layer.appendChild(spark);
+        }
+        playTetLaunch();
+    };
+    burst();
+    tetFireworksTimer = setInterval(() => {
+        if (!layer.classList.contains('active')) return;
+        layer.replaceChildren();
+        burst();
+    }, 2200);
+}
+
 // Xử lý khi người dùng chọn một ngày trên lịch
 function selectDate(ds, el) {
     // Kiểm tra quyền: Thành viên chỉ được xem công việc hôm nay
@@ -2084,7 +2228,12 @@ function selectDate(ds, el) {
     selectedDate = ds; // Lưu ngày được chọn
 
     // Cập nhật tiêu đề và hiển thị thông báo nếu ngày đặc biệt
-    if (isNlDay(ds)) {
+    const [selectedYear, selectedMonth, selectedDay] = ds.split('-').map(Number);
+    const isLunarTetDate = isLunarTetPeriod(selectedDay, selectedMonth, selectedYear);
+    setTetFireworks(isTetDay(ds) || isLunarTetDate);
+    if (isTetDay(ds) || isLunarTetDate) {
+        selectedDateTitle.innerHTML = `<span style="color: #df171f; font-weight: bold;">🧧 ${formatDisplayDate(ds)} - NGÀY TẾT (TẾT)</span>`;
+    } else if (isNlDay(ds)) {
         // NL có độ ưu tiên hiển thị cao hơn NB nếu trùng
         selectedDateTitle.innerHTML = `<span style="color: #4e73df; font-weight: bold;">🎉 ${formatDisplayDate(ds)} - NGÀY NGHỈ LỄ (NL)</span>`;
     } else if (isNbDay(ds)) {
@@ -2181,7 +2330,21 @@ function loadTasks(ds) {
     const addBtn = document.getElementById('openAddModal');
     const expBtn = document.getElementById('exportBtn');
     const deleteDropdown = document.getElementById('deleteSelect');
-    if (isNlDay(ds)) {
+    const [taskYear, taskMonth, taskDay] = ds.split('-').map(Number);
+    const isTetTaskDay = isTetDay(ds) || isLunarTetPeriod(taskDay, taskMonth, taskYear);
+    if (isTetTaskDay) {
+        taskTableContainer.style.display = 'none';
+        taskTable.innerHTML = `<tr><td colspan="100" style="text-align: center; padding: 22px; background: #fff1f1; border: 2px solid #df171f;"><strong style="font-size: 18px; color: #b50009;">🧧 Hôm nay là Ngày Tết - không có công việc</strong></td></tr>`;
+        if (addBtn) addBtn.style.display = 'none';
+        if (expBtn) expBtn.style.display = 'none';
+        if (selectAllControl) selectAllControl.style.display = 'none';
+        selectAllCheckbox.checked = false;
+        if (deleteDropdown) deleteDropdown.style.display = 'none';
+        syncMobileDeleteActionVisibility();
+        if (searchFilterSection) searchFilterSection.style.display = 'none';
+        setTetFireworks(true);
+        return;
+    } else if (isNlDay(ds)) {
         taskTableContainer.style.display = 'none';
         taskTable.innerHTML = `<tr><td colspan="100" style="text-align: center; padding: 20px; background: #dceeff; border: 2px solid #6f42c1;"><strong style="font-size: 18px; color: #2e59d9;">🎉 Hôm nay là ngày Nghỉ Lễ (NL)</strong></td></tr>`;
         if (addBtn) addBtn.style.display = 'none';
@@ -3112,8 +3275,8 @@ function initTaskReminderSystem() {
 function startApp() {
     applyRolePermissions();
     initTaskReminderSystem();
-    // Tải danh sách các ngày NB, NL và TL từ Firebase trước
-    Promise.all([loadNbDays(), loadNlDays(), loadTlDays()]).then(() => {
+    // Tải danh sách các ngày đặc biệt từ Firebase trước
+    Promise.all([loadNbDays(), loadNlDays(), loadTlDays(), loadTetDays()]).then(() => {
         renderCalendar();
         applyRolePermissions(); // Áp dụng quyền dựa trên role
 
@@ -3764,8 +3927,8 @@ const changeNbBtn = document.getElementById('changeNbBtn');
 
 async function removeManagedDay(type, dateStr) {
     const [year, month, day] = dateStr.split('-');
-    const dayCache = type === 'NB' ? nbDays : type === 'NL' ? nlDays : tlDays;
-    const dayRef = type === 'NB' ? nbRef(year, month, day) : type === 'NL' ? nlRef(year, month, day) : tlRef(year, month, day);
+    const dayCache = type === 'NB' ? nbDays : type === 'NL' ? nlDays : type === 'TL' ? tlDays : tetDays;
+    const dayRef = type === 'NB' ? nbRef(year, month, day) : type === 'NL' ? nlRef(year, month, day) : type === 'TL' ? tlRef(year, month, day) : tetRef(year, month, day);
     try {
         await remove(dayRef);
         delete dayCache[dateStr];
@@ -3787,20 +3950,22 @@ async function moveManagedDay(type, oldDate, newDate) {
         return false;
     }
 
-    const targetAlreadyMarked = type === 'NB' ? isNbDay(newDate) : type === 'NL' ? isNlDay(newDate) : isTlDay(newDate);
+    const targetAlreadyMarked = type === 'NB' ? isNbDay(newDate) : type === 'NL' ? isNlDay(newDate) : type === 'TL' ? isTlDay(newDate) : isTetDay(newDate);
     const targetConflicts = type === 'NB'
-        ? (isNlDay(newDate) || isTlDay(newDate))
+        ? (isNlDay(newDate) || isTlDay(newDate) || isTetDay(newDate))
         : type === 'NL'
-            ? (isNbDay(newDate) || isTlDay(newDate))
-            : (isNbDay(newDate) || isNlDay(newDate));
+            ? (isNbDay(newDate) || isTlDay(newDate) || isTetDay(newDate))
+            : type === 'TL'
+                ? (isNbDay(newDate) || isNlDay(newDate) || isTetDay(newDate))
+                : (isNbDay(newDate) || isNlDay(newDate) || isTlDay(newDate));
     if (targetAlreadyMarked || targetConflicts) {
-        await showCustomAlert('Ngày mới đã được đánh dấu NB/NL/TL, vui lòng chọn ngày khác.');
+        await showCustomAlert('Ngày mới đã được đánh dấu NB/NL/TL/TẾT, vui lòng chọn ngày khác.');
         return false;
     }
 
     const [oldYear, oldMonth, oldDay] = oldDate.split('-');
     const [newYear, newMonth, newDay] = newDate.split('-');
-    const collection = type === 'NB' ? 'nbDays' : type === 'NL' ? 'nlDays' : 'tlDays';
+    const collection = type === 'NB' ? 'nbDays' : type === 'NL' ? 'nlDays' : type === 'TL' ? 'tlDays' : 'tetDays';
     const uid = getCurrentUserId();
     const updates = {
         [`${collection}/${uid}/${oldYear}/${oldMonth}/${oldDay}`]: null,
@@ -3808,7 +3973,7 @@ async function moveManagedDay(type, oldDate, newDate) {
     };
     try {
         await update(ref(db), updates);
-        const dayCache = type === 'NB' ? nbDays : type === 'NL' ? nlDays : tlDays;
+        const dayCache = type === 'NB' ? nbDays : type === 'NL' ? nlDays : type === 'TL' ? tlDays : tetDays;
         delete dayCache[oldDate];
         dayCache[newDate] = true;
         return true;
@@ -3908,6 +4073,62 @@ if (changeTlBtn) {
         if (!newDate) return;
         if (!await moveManagedDay('TL', oldDate, newDate)) return;
         await showCustomAlert('🔄 Đã đổi TL từ ' + formatDisplayDate(oldDate) + ' sang ' + formatDisplayDate(newDate));
+        renderCalendar();
+        if (selectedDate === oldDate || selectedDate === newDate) loadTasks(selectedDate);
+    };
+}
+
+const manageTetDateInput = document.getElementById('manageTetDate');
+const addTetBtn = document.getElementById('addTetBtn');
+const deleteTetBtn = document.getElementById('deleteTetBtn');
+const changeTetBtn = document.getElementById('changeTetBtn');
+
+if (addTetBtn) {
+    addTetBtn.onclick = async () => {
+        if (!isAdmin()) { await showCustomAlert('Bạn không có quyền quản lý ngày Tết.'); return; }
+        const ds = manageTetDateInput?.value;
+        if (!ds) { await showCustomAlert('Vui lòng chọn ngày Tết!'); return; }
+        if (isNbDay(ds) || isNlDay(ds) || isTlDay(ds)) {
+            await showCustomAlert('Ngày này đã được đánh dấu NB/NL/TL. Vui lòng chọn ngày khác.');
+            return;
+        }
+        const [year, month, day] = ds.split('-');
+        try {
+            await set(tetRef(year, month, day), true);
+            tetDays[ds] = true;
+            await showCustomAlert('🧧 Đã thêm ngày Tết ' + formatDisplayDate(ds));
+            renderCalendar();
+            if (selectedDate === ds) loadTasks(ds);
+        } catch (e) {
+            console.error('Lỗi lưu ngày Tết:', e);
+            await showCustomAlert('❌ Không thể lưu ngày Tết.');
+        }
+    };
+}
+
+if (deleteTetBtn) {
+    deleteTetBtn.onclick = async () => {
+        if (!isAdmin()) { await showCustomAlert('Bạn không có quyền quản lý ngày Tết.'); return; }
+        const ds = manageTetDateInput?.value;
+        if (!ds) { await showCustomAlert('Vui lòng chọn ngày Tết cần xóa!'); return; }
+        if (!isTetDay(ds)) { await showCustomAlert('Ngày này không phải Tết'); return; }
+        if (!await removeManagedDay('TẾT', ds)) return;
+        await showCustomAlert('✅ Đã xóa ngày Tết ' + formatDisplayDate(ds));
+        renderCalendar();
+        if (selectedDate === ds) loadTasks(ds);
+    };
+}
+
+if (changeTetBtn) {
+    changeTetBtn.onclick = async () => {
+        if (!isAdmin()) { await showCustomAlert('Bạn không có quyền quản lý ngày Tết.'); return; }
+        const oldDate = manageTetDateInput?.value;
+        if (!oldDate) { await showCustomAlert('Vui lòng chọn ngày Tết cần đổi!'); return; }
+        if (!isTetDay(oldDate)) { await showCustomAlert('Ngày này không phải Tết'); return; }
+        const newDate = prompt('Nhập ngày Tết mới (YYYY-MM-DD):')?.trim();
+        if (!newDate) return;
+        if (!await moveManagedDay('TẾT', oldDate, newDate)) return;
+        await showCustomAlert('🔄 Đã đổi ngày Tết từ ' + formatDisplayDate(oldDate) + ' sang ' + formatDisplayDate(newDate));
         renderCalendar();
         if (selectedDate === oldDate || selectedDate === newDate) loadTasks(selectedDate);
     };
@@ -4193,6 +4414,10 @@ function renderNbItCalendar() {
                     : String(lunarDate.day);
                 dayHeader.append(solarLabel, weekdayLabel, lunarLabel);
                 dayHeader.title = `Dương lịch: ${day}/${monthIndex + 1}/${year} · Thứ: ${weekDays[weekday]} · Âm lịch: ${lunarDate.day}/${lunarDate.month}/${lunarDate.year}${lunarDate.isLeapMonth ? ' (tháng nhuận)' : ''}`;
+                if (isLunarTetPeriod(day, monthIndex + 1, year)) {
+                    dayHeader.classList.add('nb-it-lunar-new-year', 'nb-it-lunar-tet-period');
+                    dayHeader.title = `TẾT NGUYÊN ĐÁN - Dương lịch: ${day}/${monthIndex + 1}/${year} · Âm lịch: ${lunarDate.day}/${lunarDate.month}/${lunarDate.year}`;
+                }
             } else {
                 dayHeader.setAttribute('aria-hidden', 'true');
             }
@@ -7584,6 +7809,10 @@ toggleNbDay = async function (dateStr) {
         await showCustomAlert('❌ Không thể đánh dấu NB trùng với ngày TL');
         return false;
     }
+    if (isTetDay(dateStr)) {
+        await showCustomAlert('❌ Không thể đánh dấu NB trùng với ngày Tết');
+        return false;
+    }
     return await originalToggleNbDay(dateStr);
 };
 
@@ -7602,6 +7831,10 @@ toggleNlDay = async function (dateStr) {
         await showCustomAlert('❌ Không thể đánh dấu NL trùng với ngày TL');
         return false;
     }
+    if (isTetDay(dateStr)) {
+        await showCustomAlert('❌ Không thể đánh dấu NL trùng với ngày Tết');
+        return false;
+    }
     return await originalToggleNlDay(dateStr);
 };
 
@@ -7616,6 +7849,10 @@ toggleTlDay = async function (dateStr) {
     }
     if (isNlDay(dateStr)) {
         await showCustomAlert('❌ Không thể đánh dấu TL trùng với ngày NL');
+        return false;
+    }
+    if (isTetDay(dateStr)) {
+        await showCustomAlert('❌ Không thể đánh dấu TL trùng với ngày Tết');
         return false;
     }
     return await originalToggleTlDay(dateStr);

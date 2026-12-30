@@ -98,6 +98,7 @@
         </div>
       </div>
     </div>
+    <div id="tetFireworks" class="tet-fireworks" aria-hidden="true"></div>
     <div id="mainContent" style="display: none">
       <!-- ========== NỘI DUNG CHÍNH ========== -->
       <!-- Hiển thị sau khi đăng nhập thành công -->
@@ -325,6 +326,15 @@
             </button>
             <button
               type="button"
+              class="menu-category-btn"
+              data-menu-modal="manageTetModal"
+            >
+              <span class="menu-category-icon">🧧</span>
+              <span class="menu-category-text">Ngày Tết (TẾT)</span>
+              <span class="menu-category-arrow">›</span>
+            </button>
+            <button
+              type="button"
               class="menu-category-btn work-schedule-section"
               data-menu-modal="scheduleManagementModal"
               data-schedule-type="storeVisit"
@@ -495,6 +505,58 @@
               style="width: 100%; margin-top: 4px"
             >
               🔄 Đổi ngày TL
+            </button>
+          </section>
+        </div>
+      </div>
+      <div
+        id="manageTetModal"
+        class="modal menu-detail-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="manageTetTitle"
+        aria-hidden="true"
+      >
+        <div class="modal-content menu-detail-content">
+          <button type="button" class="menu-detail-close" aria-label="Đóng">
+            &times;
+          </button>
+          <h2 id="manageTetTitle">Ngày Tết (TẾT)</h2>
+          <button
+            type="button"
+            class="menu-detail-back"
+            data-menu-parent="calendarManagementModal"
+          >
+            ‹ Quay lại
+          </button>
+          <section class="menu-section">
+            <h3 class="menu-section-title">Ngày Tết</h3>
+            <div>
+              <label class="menu-form-label" for="manageTetDate"
+                >Chọn ngày Tết:</label
+              >
+              <input type="date" id="manageTetDate" class="menu-form-input" />
+            </div>
+            <button
+              id="addTetBtn"
+              class="menu-btn"
+              style="width: 100%; margin-top: 8px; background: #df171f"
+            >
+              🧧 Thêm ngày Tết
+            </button>
+            <button
+              id="deleteTetBtn"
+              class="btn-delete"
+              style="width: 100%; margin-top: 8px"
+            >
+              🗑️ Xóa ngày Tết
+            </button>
+            <button
+              id="changeTetBtn"
+              class="btn-edit"
+              style="width: 100%; margin-top: 4px"
+            >
+              🔄 Đổi ngày Tết
             </button>
           </section>
         </div>

@@ -980,6 +980,89 @@ td select {
     border: 2px solid #8b5cf6;
 }
 
+.day.lunar-new-year {
+    background: #fff1f1;
+    border: 2px solid #df171f;
+    color: #b50009;
+    box-shadow: 0 2px 8px rgba(223, 23, 31, 0.18);
+}
+
+.day.lunar-new-year .lunar-day-number {
+    color: #b50009;
+    font-weight: 700;
+}
+
+.day.lunar-new-year:hover:not(.selected-day) {
+    background: #df171f;
+    color: #fff;
+}
+
+.day.lunar-new-year:hover:not(.selected-day) .lunar-day-number {
+    color: #fff;
+}
+
+.nb-it-month-table thead th.nb-it-lunar-new-year {
+    background: #fff1f1;
+    border: 2px solid #df171f;
+    color: #b50009;
+}
+
+.nb-it-month-table thead th.nb-it-lunar-new-year .nb-it-lunar-date {
+    color: #b50009;
+    font-weight: 700;
+}
+
+.day.tet-day {
+    background: #fff1f1;
+    border: 2px solid #df171f;
+    color: #b50009;
+    box-shadow: 0 2px 10px rgba(223, 23, 31, 0.2);
+}
+
+.tet-fireworks {
+    position: fixed;
+    inset: 0;
+    z-index: 12000;
+    pointer-events: none;
+    overflow: hidden;
+    display: none;
+}
+
+.tet-fireworks.active {
+    display: block;
+}
+
+.tet-spark {
+    --x: 50%;
+    --y: 30%;
+    --dx: 100px;
+    --dy: -100px;
+    --color: #ffd700;
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--color);
+    box-shadow: 0 0 10px var(--color);
+    animation: tet-spark-burst 1.8s ease-out infinite;
+}
+
+@keyframes tet-spark-burst {
+    0% {
+        opacity: 1;
+        transform: translate(0, 0) scale(1);
+    }
+    70% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0;
+        transform: translate(var(--dx), var(--dy)) scale(0.2);
+    }
+}
+
 .day.nb-day:hover:not(.selected-day) {
     color: #7a3e00;
 }
