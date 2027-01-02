@@ -2086,8 +2086,8 @@ td select {
 
     .nb-it-schedule-content {
         display: flex;
-        width: min(100%, 1500px);
-        max-width: 1500px;
+        width: calc(100vw - 24px);
+        max-width: none;
         height: min(92vh, 1000px);
         max-height: 94vh;
         flex-direction: column;
