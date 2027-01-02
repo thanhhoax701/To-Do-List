@@ -4561,7 +4561,7 @@ async function exportNbItSchedule() {
         TC: 'FF20DF21',
         TL: 'FFE600E6',
         HD: 'FFC6D9F0',
-        NL: 'FFFDE68A',
+        NL: 'FFBFDDf5',
         NP: 'FFC4B5FD'
     };
     const border = {
