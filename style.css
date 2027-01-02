@@ -2465,11 +2465,13 @@ td select {
     }
 
     .nb-it-calendar {
+        --nb-it-month-title-height: 44px;
         min-height: 0;
         min-width: 0;
         flex: 1 1 auto;
         width: 100%;
         overflow: auto;
+        scroll-padding-top: var(--nb-it-month-title-height);
         border: 1px solid #cbd5e1;
         border-radius: 8px;
         background: #fff;
@@ -2541,15 +2543,19 @@ td select {
 
     .nb-it-month-title {
         position: sticky;
+        top: 0;
         left: 0;
-        z-index: 4;
-        width: max-content;
+        z-index: 5;
+        width: 100%;
+        height: var(--nb-it-month-title-height);
         margin: 0;
         padding: 10px 12px 6px;
         background: #fff;
         color: #111827;
         font-size: 23px;
         font-weight: 700;
+        line-height: 28px;
+        box-sizing: border-box;
     }
 
     .nb-it-month-table {
@@ -2575,7 +2581,7 @@ td select {
 
     .nb-it-month-table thead th {
         position: sticky;
-        top: 0;
+        top: var(--nb-it-month-title-height);
         z-index: 2;
         font-weight: 600;
     }
@@ -2716,8 +2722,8 @@ td select {
     }
 
     .nb-it-entry-chip[data-kind="NL"] {
-        background: #fde68a;
-        color: #713f12;
+        background: #bfddf5;
+        color: #1762a5;
     }
 
     .nb-it-entry-chip[data-kind="NP"] {
@@ -3101,6 +3107,7 @@ td select {
         }
 
         .nb-it-calendar {
+            --nb-it-month-title-height: 40px;
             -webkit-overflow-scrolling: touch;
             overscroll-behavior-x: contain;
             touch-action: pan-x pan-y;
