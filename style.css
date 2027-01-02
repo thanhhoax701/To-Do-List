@@ -2646,11 +2646,12 @@ td select {
     .nb-it-month-table tbody .nb-it-name-column {
         position: sticky;
         z-index: 1;
-        padding: 0 7px;
-        overflow: hidden;
+        padding: 4px 7px;
+        overflow: visible;
         background: #fff;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        line-height: 1.25;
     }
 
     .nb-it-month-table tbody .nb-it-code-column {
