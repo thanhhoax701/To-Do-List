@@ -2623,16 +2623,16 @@ td select {
 
     .nb-it-month-table .nb-it-code-column {
         left: 0;
-        width: 145px;
-        min-width: 145px;
-        max-width: 145px;
+        width: 150px;
+        min-width: 150px;
+        max-width: 150px;
     }
 
     .nb-it-month-table .nb-it-name-column {
-        left: 145px;
-        width: 210px;
-        min-width: 210px;
-        max-width: 210px;
+        left: 150px;
+        width: 230px;
+        min-width: 230px;
+        max-width: 230px;
     }
 
     .nb-it-month-table thead .nb-it-code-column,
@@ -2653,6 +2653,15 @@ td select {
         overflow-wrap: anywhere;
         line-height: 1.25;
         box-shadow: 1px 0 0 #d1d5db;
+        contain: paint;
+    }
+
+    .nb-it-month-table tbody .nb-it-code-column {
+        text-align: center;
+    }
+
+    .nb-it-month-table tbody .nb-it-name-column {
+        text-align: left;
     }
 
     .nb-it-month-table tbody .nb-it-code-column {
